@@ -1,0 +1,59 @@
+name: Build APK
+
+# Builds the Flutter release APK on every push (and on manual dispatch).
+# The repo stores text sources only: the two binary template files
+# (android/gradle/wrapper/gradle-wrapper.jar and the 5 mipmap
+# ic_launcher.png files) are restored in the "Restore binary template
+# files" step below, because the upload route used for this repo is
+# text-only.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Flutter 3.50.2
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+
+      - name: Restore binary template files (not stored in repo)
+        run: |
+          curl -sL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v9.5.0/gradle/wrapper/gradle-wrapper.jar
+          SDK_DIR=$(dirname $(dirname $(which flutter)))
+          for d in hdpi mdpi xhdpi xxhdpi xxxhdpi; do
+            cp "$SDK_DIR/packages/flutter_tools/templates/app/android.tmpl/app/src/main/res/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+          done
+          ls -la android/gradle/wrapper/gradle-wrapper.jar android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecom-audit-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish APK as GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Ecom Audit v1.0.0 APK
+          files: build/app/outputs/flutter-apk/app-release.apk
