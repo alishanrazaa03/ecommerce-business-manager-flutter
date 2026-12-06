@@ -33,6 +33,7 @@ jobs:
           curl -sL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v9.5.0/gradle/wrapper/gradle-wrapper.jar
           SDK_DIR=$(dirname $(dirname $(which flutter)))
           for d in hdpi mdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "android/app/src/main/res/mipmap-$d"
             cp "$SDK_DIR/packages/flutter_tools/templates/app/android.tmpl/app/src/main/res/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
           done
           ls -la android/gradle/wrapper/gradle-wrapper.jar android/app/src/main/res/mipmap-hdpi/ic_launcher.png
