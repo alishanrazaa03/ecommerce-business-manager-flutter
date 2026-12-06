@@ -8,10 +8,9 @@ name: Build APK
 # text-only.
 permissions:
   contents: write
-  
-  :
-  push:
-  workflow_dispatch:
+on  :
+    push:
+    workflow_dispatch:
 
 jobs:
   build-apk:
