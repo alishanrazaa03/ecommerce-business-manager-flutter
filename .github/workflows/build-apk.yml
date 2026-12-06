@@ -6,7 +6,10 @@ name: Build APK
 # ic_launcher.png files) are restored in the "Restore binary template
 # files" step below, because the upload route used for this repo is
 # text-only.
-on:
+permissions:
+  contents: write
+  
+  on:
   push:
   workflow_dispatch:
 
