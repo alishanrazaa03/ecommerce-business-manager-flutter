@@ -466,7 +466,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 16),
             Center(
               child: Text(
-                'Ecom Audit v1.3.7 • Free & offline-first',
+                'Ecom Audit v1.3.8 • Free & offline-first',
                 style: TextStyle(
                   color: Theme.of(context).brightness == Brightness.dark
                       ? Colors.white60
