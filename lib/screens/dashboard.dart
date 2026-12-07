@@ -1,6 +1,7 @@
 // Dashboard: 13 stat cards, date + courier filters, profit-over-time chart.
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -10,11 +11,12 @@ class DashboardScreen extends StatefulWidget {
   final AppStore store;
   final VoidCallback onAddOrder;
   final VoidCallback onNewParcel;
-  const DashboardScreen(
-      {super.key,
-      required this.store,
-      required this.onAddOrder,
-      required this.onNewParcel});
+  const DashboardScreen({
+    super.key,
+    required this.store,
+    required this.onAddOrder,
+    required this.onNewParcel,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -46,18 +48,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Text('Ecom Audit Dashboard',
-                style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: dark ? Colors.white : AppColors.cardText)),
+            Text(
+              'Ecom Audit Dashboard',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: dark ? Colors.white : AppColors.cardText,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
-                store.settings.businessName.isEmpty
-                    ? 'Track • Audit • Grow'
-                    : store.settings.businessName,
-                style: TextStyle(
-                    color: dark ? Colors.white70 : AppColors.cardMuted)),
+              store.settings.businessName.isEmpty
+                  ? 'Track • Audit • Grow'
+                  : store.settings.businessName,
+              style: TextStyle(
+                color: dark ? Colors.white70 : AppColors.cardMuted,
+              ),
+            ),
             const SizedBox(height: 14),
             // Filters
             Row(
@@ -67,8 +74,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     initialValue: store.dateFilterLabel,
                     decoration: const InputDecoration(labelText: 'Date'),
                     items: dateOptions
-                        .map((o) =>
-                            DropdownMenuItem(value: o, child: Text(o)))
+                        .map((o) => DropdownMenuItem(value: o, child: Text(o)))
                         .toList(),
                     onChanged: (v) {
                       if (v == null) return;
@@ -83,8 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     initialValue: store.courierFilter,
                     decoration: const InputDecoration(labelText: 'Courier'),
                     items: ['All', ...couriers]
-                        .map((o) =>
-                            DropdownMenuItem(value: o, child: Text(o)))
+                        .map((o) => DropdownMenuItem(value: o, child: Text(o)))
                         .toList(),
                     onChanged: (v) {
                       if (v == null) return;
@@ -107,10 +112,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             : dateKey(store.customFrom!),
                         onTap: () async {
                           final p = await showDatePicker(
-                              context: context,
-                              initialDate: store.customFrom ?? DateTime.now(),
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2100));
+                            context: context,
+                            initialDate: store.customFrom ?? DateTime.now(),
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2100),
+                          );
                           if (p != null) {
                             setState(() => store.customFrom = p);
                             store.persist();
@@ -126,10 +132,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             : dateKey(store.customTo!),
                         onTap: () async {
                           final p = await showDatePicker(
-                              context: context,
-                              initialDate: store.customTo ?? DateTime.now(),
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2100));
+                            context: context,
+                            initialDate: store.customTo ?? DateTime.now(),
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2100),
+                          );
                           if (p != null) {
                             setState(() => store.customTo = p);
                             store.persist();
@@ -146,11 +153,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Card(
                   color: const Color(0xFFFFF4E5),
                   child: ListTile(
-                    leading: const Icon(Icons.warning_amber,
-                        color: AppColors.warning),
-                    title: Text(a,
-                        style: const TextStyle(
-                            fontSize: 13, color: AppColors.cardText)),
+                    leading: const Icon(
+                      Icons.warning_amber,
+                      color: AppColors.warning,
+                    ),
+                    title: Text(
+                      a,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.cardText,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -164,72 +177,85 @@ class _DashboardScreenState extends State<DashboardScreen> {
               childAspectRatio: 1.55,
               children: [
                 StatCard(
-                    label: 'Total Parcels Booked',
-                    value: '${st.totalBooked}',
-                    icon: Icons.inventory_2,
-                    backgroundColor: const Color(0xFFE8F0FE)),
+                  label: 'Total Parcels Booked',
+                  value: '${st.totalBooked}',
+                  icon: Icons.inventory_2,
+                  backgroundColor: const Color(0xFFE8F0FE),
+                ),
                 StatCard(
-                    label: 'Delivered Parcels',
-                    value: '${st.delivered}',
-                    icon: Icons.check_circle,
-                    valueColor: AppColors.success,
-                    backgroundColor: const Color(0xFFE3F5E9)),
+                  label: 'Delivered Parcels',
+                  value: '${st.delivered}',
+                  icon: Icons.check_circle,
+                  valueColor: AppColors.success,
+                  backgroundColor: const Color(0xFFE3F5E9),
+                ),
                 StatCard(
-                    label: 'Returned Parcels',
-                    value: '${st.returned}',
-                    icon: Icons.keyboard_return,
-                    valueColor: AppColors.danger,
-                    backgroundColor: const Color(0xFFFDECEA)),
+                  label: 'Returned Parcels',
+                  value: '${st.returned}',
+                  icon: Icons.keyboard_return,
+                  valueColor: AppColors.danger,
+                  backgroundColor: const Color(0xFFFDECEA),
+                ),
                 StatCard(
-                    label: 'Pending',
-                    value: '${st.pending}',
-                    icon: Icons.hourglass_empty,
-                    backgroundColor: const Color(0xFFFFF4E5)),
+                  label: 'Pending',
+                  value: '${st.pending}',
+                  icon: Icons.hourglass_empty,
+                  backgroundColor: const Color(0xFFFFF4E5),
+                ),
                 StatCard(
-                    label: 'Total COD',
-                    value: money(st.totalCod, store.settings.currency),
-                    icon: Icons.payments,
-                    backgroundColor: const Color(0xFFFFEDE0)),
+                  label: 'Total COD',
+                  value: money(st.totalCod, store.settings.currency),
+                  icon: Icons.payments,
+                  backgroundColor: const Color(0xFFFFEDE0),
+                ),
                 StatCard(
-                    label: 'COD Received',
-                    value: money(st.codReceived, store.settings.currency),
-                    icon: Icons.account_balance_wallet,
-                    valueColor: AppColors.success,
-                    backgroundColor: const Color(0xFFE3F5E9)),
+                  label: 'COD Received',
+                  value: money(st.codReceived, store.settings.currency),
+                  icon: Icons.account_balance_wallet,
+                  valueColor: AppColors.success,
+                  backgroundColor: const Color(0xFFE3F5E9),
+                ),
                 StatCard(
-                    label: 'In Transit',
-                    value: '${st.inTransit}',
-                    icon: Icons.local_shipping),
+                  label: 'In Transit',
+                  value: '${st.inTransit}',
+                  icon: Icons.local_shipping,
+                ),
                 StatCard(
-                    label: 'COD Pending',
-                    value: money(st.codPending, store.settings.currency),
-                    icon: Icons.pending_actions,
-                    valueColor: st.codPending > 0
-                        ? AppColors.danger
-                        : AppColors.success),
+                  label: 'COD Pending',
+                  value: money(st.codPending, store.settings.currency),
+                  icon: Icons.pending_actions,
+                  valueColor: st.codPending > 0
+                      ? AppColors.danger
+                      : AppColors.success,
+                ),
                 StatCard(
-                    label: 'Courier Charges',
-                    value: money(st.courierCharges, store.settings.currency),
-                    icon: Icons.local_shipping_outlined),
+                  label: 'Courier Charges',
+                  value: money(st.courierCharges, store.settings.currency),
+                  icon: Icons.local_shipping_outlined,
+                ),
                 StatCard(
-                    label: 'Return Charges',
-                    value: money(st.returnCharges, store.settings.currency),
-                    icon: Icons.undo),
+                  label: 'Return Charges',
+                  value: money(st.returnCharges, store.settings.currency),
+                  icon: Icons.undo,
+                ),
                 StatCard(
-                    label: 'Product Cost',
-                    value: money(st.productCost, store.settings.currency),
-                    icon: Icons.shopping_bag),
+                  label: 'Product Cost',
+                  value: money(st.productCost, store.settings.currency),
+                  icon: Icons.shopping_bag,
+                ),
                 StatCard(
-                    label: 'Ad Expenses',
-                    value: money(st.adExpenses, store.settings.currency),
-                    icon: Icons.campaign),
+                  label: 'Ad Expenses',
+                  value: money(st.adExpenses, store.settings.currency),
+                  icon: Icons.campaign,
+                ),
                 StatCard(
-                    label: 'Net Profit',
-                    value: money(st.netProfit, store.settings.currency),
-                    icon: Icons.trending_up,
-                    valueColor: st.netProfit >= 0
-                        ? AppColors.success
-                        : AppColors.danger),
+                  label: 'Net Profit',
+                  value: money(st.netProfit, store.settings.currency),
+                  icon: Icons.trending_up,
+                  valueColor: st.netProfit >= 0
+                      ? AppColors.success
+                      : AppColors.danger,
+                ),
               ],
             ),
             const SectionTitle('Profit Overview'),
@@ -243,23 +269,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                            money(st.netProfit, store.settings.currency),
-                            style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.cardText)),
+                          money(st.netProfit, store.settings.currency),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.cardText,
+                          ),
+                        ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
-                              color: const Color(0xFFE3F5E9),
-                              borderRadius: BorderRadius.circular(20)),
+                            color: const Color(0xFFE3F5E9),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
                           child: Text(
-                              'Gross ${money(st.grossProfit, store.settings.currency)}',
-                              style: const TextStyle(
-                                  color: AppColors.success,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12)),
+                            'Gross ${money(st.grossProfit, store.settings.currency)}',
+                            style: const TextStyle(
+                              color: AppColors.success,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -274,14 +307,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: store.courierBreakdown().isEmpty
-                    ? const Text('No parcels yet for the selected filters.',
-                        style: TextStyle(color: AppColors.cardMuted))
+                    ? const Text(
+                        'No parcels yet for the selected filters.',
+                        style: TextStyle(color: AppColors.cardMuted),
+                      )
                     : Column(
                         children: store.courierBreakdown().entries.map((e) {
                           final total = e.value['total'] ?? 0;
                           final del = e.value['delivered'] ?? 0;
-                          final pct =
-                              total == 0 ? 0.0 : del / total;
+                          final pct = total == 0 ? 0.0 : del / total;
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Column(
@@ -291,23 +325,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(e.key,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.cardText)),
-                                    Text('$del / $total delivered',
-                                        style: const TextStyle(
-                                            color: AppColors.cardMuted,
-                                            fontSize: 12)),
+                                    Text(
+                                      e.key,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.cardText,
+                                      ),
+                                    ),
+                                    Text(
+                                      '$del / $total delivered',
+                                      style: const TextStyle(
+                                        color: AppColors.cardMuted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
                                 LinearProgressIndicator(
-                                    value: pct,
-                                    backgroundColor: const Color(0xFFE8EEF7),
-                                    color: AppColors.primary,
-                                    minHeight: 8,
-                                    borderRadius: BorderRadius.circular(8)),
+                                  value: pct,
+                                  backgroundColor: const Color(0xFFE8EEF7),
+                                  color: AppColors.primary,
+                                  minHeight: 8,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ],
                             ),
                           );
@@ -320,8 +361,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               EmptyState(
                 icon: Icons.rocket_launch,
                 title: 'No data yet',
-                message:
-                    'Add your first order or parcel and your dashboard will come alive with real numbers.',
+                message: 'Add your first order or parcel and your dashboard will come alive with real numbers.',
                 buttonLabel: 'Add your first order',
                 onButton: widget.onAddOrder,
               ),
@@ -391,8 +431,11 @@ class _ProfitChart extends StatelessWidget {
   Widget build(BuildContext context) {
     if (series.isEmpty) {
       return const Center(
-          child: Text('No profit data in this period yet.',
-              style: TextStyle(color: AppColors.cardMuted)));
+        child: Text(
+          'No profit data in this period yet.',
+          style: TextStyle(color: AppColors.cardMuted),
+        ),
+      );
     }
     final spots = <FlSpot>[];
     for (var i = 0; i < series.length; i++) {
@@ -409,11 +452,14 @@ class _ProfitChart extends StatelessWidget {
         gridData: const FlGridData(show: false),
         titlesData: FlTitlesData(
           leftTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false)),
+            sideTitles: SideTitles(showTitles: false),
+          ),
           rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false)),
+            sideTitles: SideTitles(showTitles: false),
+          ),
           topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false)),
+            sideTitles: SideTitles(showTitles: false),
+          ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -425,9 +471,13 @@ class _ProfitChart extends StatelessWidget {
                 final d = series[i].key;
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(d.length >= 10 ? d.substring(5) : d,
-                      style: const TextStyle(
-                          fontSize: 10, color: AppColors.cardMuted)),
+                  child: Text(
+                    d.length >= 10 ? d.substring(5) : d,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.cardMuted,
+                    ),
+                  ),
                 );
               },
             ),
@@ -444,8 +494,9 @@ class _ProfitChart extends StatelessWidget {
             barWidth: 3,
             dotData: const FlDotData(show: false),
             belowBarData: BarAreaData(
-                show: true,
-                color: AppColors.primary.withValues(alpha: 0.15)),
+              show: true,
+              color: AppColors.primary.withValues(alpha: 0.15),
+            ),
           ),
         ],
       ),

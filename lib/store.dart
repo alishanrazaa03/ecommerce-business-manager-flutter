@@ -2,8 +2,13 @@
 // on Android and web), and every business calculation in one place so the
 // screens stay thin and the tests can exercise the math directly.
 import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'courier_api.dart';
 import 'models.dart';
 
 /// A date-range filter used by Dashboard and Reports.
@@ -17,23 +22,38 @@ class DateFilter {
     DateTime d(int y, int m, int day) => DateTime(y, m, day);
     switch (label) {
       case 'Today':
-        return DateFilter(label, d(now.year, now.month, now.day),
-            d(now.year, now.month, now.day));
+        return DateFilter(
+          label,
+          d(now.year, now.month, now.day),
+          d(now.year, now.month, now.day),
+        );
       case 'Yesterday':
         final y = now.subtract(const Duration(days: 1));
-        return DateFilter(label, d(y.year, y.month, y.day),
-            d(y.year, y.month, y.day));
+        return DateFilter(
+          label,
+          d(y.year, y.month, y.day),
+          d(y.year, y.month, y.day),
+        );
       case 'Last 7 Days':
         final f = now.subtract(const Duration(days: 6));
-        return DateFilter(label, d(f.year, f.month, f.day),
-            d(now.year, now.month, now.day));
+        return DateFilter(
+          label,
+          d(f.year, f.month, f.day),
+          d(now.year, now.month, now.day),
+        );
       case 'Last 30 Days':
         final f = now.subtract(const Duration(days: 29));
-        return DateFilter(label, d(f.year, f.month, f.day),
-            d(now.year, now.month, now.day));
+        return DateFilter(
+          label,
+          d(f.year, f.month, f.day),
+          d(now.year, now.month, now.day),
+        );
       case 'This Month':
-        return DateFilter(label, d(now.year, now.month, 1),
-            d(now.year, now.month, now.day));
+        return DateFilter(
+          label,
+          d(now.year, now.month, 1),
+          d(now.year, now.month, now.day),
+        );
       case 'Previous Month':
         final p = DateTime(now.year, now.month - 1, 1);
         final end = DateTime(now.year, now.month, 0);
@@ -113,8 +133,10 @@ class CourierAudit {
 
 class AppStore extends ChangeNotifier {
   final SharedPreferences prefs;
+  final CourierApiService courierApi;
 
-  AppStore(this.prefs) {
+  AppStore(this.prefs, {CourierApiService? courierApi})
+    : courierApi = courierApi ?? CourierApiService() {
     _load();
   }
 
@@ -133,7 +155,18 @@ class AppStore extends ChangeNotifier {
   List<Adjustment> adjustments = [];
   List<AuditEntry> auditTrail = [];
   List<CourierConnection> courierConnections = [];
+  List<SyncLog> syncLogs = [];
+  AuthAccount? authAccount;
+  String sessionEmail = '';
+  final Set<String> syncingCouriers = {};
   AppSettings settings = AppSettings();
+
+  bool get hasAccount => authAccount != null;
+  bool get isLoggedIn =>
+      authAccount != null &&
+      sessionEmail.toLowerCase() == authAccount!.email.toLowerCase();
+  String get currentUserName => authAccount?.name ?? settings.ownerName;
+  String get currentUserEmail => authAccount?.email ?? settings.email;
 
   // ---- filters (dashboard / reports) ----
   String dateFilterLabel = 'This Month';
@@ -172,8 +205,22 @@ class AppStore extends ChangeNotifier {
     expenses = read<Expense>('ecom_expenses', Expense.fromJson);
     adjustments = read<Adjustment>('ecom_adjustments', Adjustment.fromJson);
     auditTrail = read<AuditEntry>('ecom_audit', AuditEntry.fromJson);
-    courierConnections =
-        read<CourierConnection>('ecom_couriers', CourierConnection.fromJson);
+    courierConnections = read<CourierConnection>(
+      'ecom_couriers',
+      CourierConnection.fromJson,
+    );
+    syncLogs = read<SyncLog>('ecom_sync_logs', SyncLog.fromJson);
+    final authRaw = prefs.getString('ecom_auth_account');
+    if (authRaw != null) {
+      try {
+        authAccount = AuthAccount.fromJson(
+          (jsonDecode(authRaw) as Map).cast<String, dynamic>(),
+        );
+      } catch (_) {
+        authAccount = null;
+      }
+    }
+    sessionEmail = prefs.getString('ecom_auth_session') ?? '';
     final s = prefs.getString('ecom_settings');
     if (s != null) {
       try {
@@ -202,8 +249,11 @@ class AppStore extends ChangeNotifier {
     await w('ecom_expenses', expenses.map((e) => e.toJson()).toList());
     await w('ecom_adjustments', adjustments.map((e) => e.toJson()).toList());
     await w('ecom_audit', auditTrail.map((e) => e.toJson()).toList());
-    await w('ecom_couriers',
-        courierConnections.map((e) => e.toJson()).toList());
+    await w(
+      'ecom_couriers',
+      courierConnections.map((e) => e.toJson()).toList(),
+    );
+    await w('ecom_sync_logs', syncLogs.map((e) => e.toJson()).toList());
     await prefs.setString('ecom_settings', jsonEncode(settings.toJson()));
   }
 
@@ -214,14 +264,124 @@ class AppStore extends ChangeNotifier {
 
   void _audit(String action, String detail) {
     auditTrail.insert(
-        0,
-        AuditEntry(
-          id: uid(),
-          timestamp: DateTime.now().toIso8601String(),
-          action: action,
-          detail: detail,
-        ));
+      0,
+      AuditEntry(
+        id: uid(),
+        timestamp: DateTime.now().toIso8601String(),
+        action: action,
+        detail: detail,
+      ),
+    );
     if (auditTrail.length > 500) auditTrail = auditTrail.sublist(0, 500);
+  }
+
+  // ---- local account / login ----
+  String _hashPassword(String password, String salt) {
+    var digest = sha256.convert(utf8.encode('$salt::$password')).bytes;
+    for (var i = 0; i < 10000; i++) {
+      digest = sha256.convert([...digest, ...utf8.encode(salt)]).bytes;
+    }
+    return base64Encode(digest);
+  }
+
+  Future<void> _saveAuth() async {
+    if (authAccount == null) {
+      await prefs.remove('ecom_auth_account');
+    } else {
+      await prefs.setString(
+        'ecom_auth_account',
+        jsonEncode(authAccount!.toJson()),
+      );
+    }
+    if (sessionEmail.isEmpty) {
+      await prefs.remove('ecom_auth_session');
+    } else {
+      await prefs.setString('ecom_auth_session', sessionEmail);
+    }
+  }
+
+  Future<String?> registerAccount({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final cleanName = name.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanName.isEmpty) return 'Name is required.';
+    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      return 'Enter a valid email address.';
+    }
+    if (password.length < 6) {
+      return 'Password must be at least 6 characters.';
+    }
+    if (authAccount != null) {
+      return 'An account already exists on this device. Please login.';
+    }
+    final random = Random.secure();
+    final salt = base64Encode(
+      List<int>.generate(18, (_) => random.nextInt(256)),
+    );
+    authAccount = AuthAccount(
+      name: cleanName,
+      email: cleanEmail,
+      salt: salt,
+      passwordHash: _hashPassword(password, salt),
+      createdAt: DateTime.now().toIso8601String(),
+    );
+    sessionEmail = cleanEmail;
+    settings.ownerName = cleanName;
+    settings.email = cleanEmail;
+    await _saveAuth();
+    await persist();
+    return null;
+  }
+
+  Future<String?> loginAccount({
+    required String email,
+    required String password,
+  }) async {
+    final account = authAccount;
+    if (account == null) {
+      return 'No account exists on this device yet. Please sign up first.';
+    }
+    if (email.trim().toLowerCase() != account.email.toLowerCase() ||
+        _hashPassword(password, account.salt) != account.passwordHash) {
+      return 'Email or password is incorrect.';
+    }
+    sessionEmail = account.email;
+    settings.ownerName = account.name;
+    settings.email = account.email;
+    await _saveAuth();
+    await persist();
+    return null;
+  }
+
+  Future<void> logout() async {
+    sessionEmail = '';
+    await _saveAuth();
+    notifyListeners();
+  }
+
+  Future<String?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final account = authAccount;
+    if (account == null || !isLoggedIn) return 'Please login first.';
+    if (_hashPassword(currentPassword, account.salt) != account.passwordHash) {
+      return 'Current password is incorrect.';
+    }
+    if (newPassword.length < 6) {
+      return 'New password must be at least 6 characters.';
+    }
+    final random = Random.secure();
+    account.salt = base64Encode(
+      List<int>.generate(18, (_) => random.nextInt(256)),
+    );
+    account.passwordHash = _hashPassword(newPassword, account.salt);
+    await _saveAuth();
+    notifyListeners();
+    return null;
   }
 
   // ---- filtering helpers ----
@@ -234,9 +394,8 @@ class AppStore extends ChangeNotifier {
       parcels.where((p) => _inScope(p.bookingDate, p.courier)).toList();
   List<Order> get filteredOrders =>
       orders.where((o) => _inScope(o.bookingDate, o.courier)).toList();
-  List<Payment> get filteredPayments => payments
-      .where((p) => _inScope(p.date, p.courier))
-      .toList();
+  List<Payment> get filteredPayments =>
+      payments.where((p) => _inScope(p.date, p.courier)).toList();
   List<Expense> get filteredExpenses =>
       expenses.where((e) => activeDateFilter.includes(e.date)).toList();
 
@@ -251,11 +410,13 @@ class AppStore extends ChangeNotifier {
     final delivered = count('delivered');
     final returned = count('returned');
     final inTransit = ps
-        .where((p) =>
-            p.status == 'in_transit' ||
-            p.status == 'out_for_delivery' ||
-            p.status == 'picked_up' ||
-            p.status == 'return_in_transit')
+        .where(
+          (p) =>
+              p.status == 'in_transit' ||
+              p.status == 'out_for_delivery' ||
+              p.status == 'picked_up' ||
+              p.status == 'return_in_transit',
+        )
         .length;
     final pending = ps
         .where((p) => p.status == 'booked' || p.status == 'delivery_attempted')
@@ -267,15 +428,23 @@ class AppStore extends ChangeNotifier {
     final codReceived = sum(pays.map((p) => p.amount));
     final courierCharges = sum(ps.map((p) => p.deliveryCharges));
     final returnCharges = sum(ps.map((p) => p.returnCharges));
-    final tax = sum(ps.map((p) => p.tax)) +
+    final tax =
+        sum(ps.map((p) => p.tax)) +
         sum(os.where((o) => o.status == 'delivered').map((o) => o.tax));
-    final productCost = sum(os
-        .where((o) => o.status == 'delivered')
-        .map((o) => o.productCost * o.quantity + o.packingCost * o.quantity));
+    final productCost = sum(
+      os
+          .where((o) => o.status == 'delivered')
+          .map((o) => o.productCost * o.quantity + o.packingCost * o.quantity),
+    );
     final adExpenses = sum(exps.map((e) => e.amount));
     final grossProfit = totalCod - productCost;
     final netProfit =
-        totalCod - courierCharges - returnCharges - productCost - tax - adExpenses;
+        totalCod -
+        courierCharges -
+        returnCharges -
+        productCost -
+        tax -
+        adExpenses;
 
     return DashboardStats(
       totalBooked: ps.length,
@@ -311,7 +480,10 @@ class AppStore extends ChangeNotifier {
   Map<String, Map<String, int>> courierBreakdown() {
     final out = <String, Map<String, int>>{};
     for (final p in filteredParcels) {
-      out.putIfAbsent(p.courier, () => {'total': 0, 'delivered': 0, 'returned': 0});
+      out.putIfAbsent(
+        p.courier,
+        () => {'total': 0, 'delivered': 0, 'returned': 0},
+      );
       out[p.courier]!['total'] = out[p.courier]!['total']! + 1;
       if (p.status == 'delivered') {
         out[p.courier]!['delivered'] = out[p.courier]!['delivered']! + 1;
@@ -364,79 +536,303 @@ class AppStore extends ChangeNotifier {
     await persist();
   }
 
-  /// CSV import for parcels. Returns (added, skipped-duplicate).
-  /// Expected header (case-insensitive): CN, ref, booking_date, consignee,
-  /// city, status, COD, shipping_charge, tax (extra columns ignored).
-  Future<(int, int)> importParcelsCsv(String csvText) async {
+  String _csvDate(String raw, String courier) {
+    final value = raw.trim();
+    if (value.isEmpty) return '';
+    final iso = DateTime.tryParse(value);
+    if (iso != null) return dateKey(iso);
+    final m = RegExp(r'(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})').firstMatch(value);
+    if (m == null) return value;
+    var year = int.parse(m.group(3)!);
+    if (year < 100) year += 2000;
+    var first = int.parse(m.group(1)!);
+    var second = int.parse(m.group(2)!);
+    // TCS reports use MM/DD/YYYY; Leopards uses DD/MM/YY.
+    final dayFirst = courier == 'Leopards' || first > 12;
+    final day = dayFirst ? first : second;
+    final month = dayFirst ? second : first;
+    return dateKey(DateTime(year, month, day));
+  }
+
+  /// Manual parcel/report upload. Existing CNs are updated with any new
+  /// status, charges, tax and payment details instead of being skipped.
+  /// Returns (added, updated).
+  Future<(int, int)> importParcelsCsv(
+    String csvText, {
+    String defaultCourier = 'TCS',
+  }) async {
     final rows = parseCsv(csvText);
     if (rows.isEmpty) return (0, 0);
-    final header = rows.first.map((h) => h.toLowerCase()).toList();
-    int col(String name) => header.indexOf(name);
-    final cnI = col('cn') == -1 ? 0 : col('cn');
-    final refI = col('ref');
-    final dateI = col('booking_date');
-    final consigneeI = col('consignee');
-    final cityI = col('city');
-    final statusI = col('status');
-    final codI = col('cod');
-    final shipI = col('shipping_charge');
-    final taxI = col('tax');
-    final courierI = col('courier');
+    String norm(String h) =>
+        h.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final header = rows.first.map(norm).toList();
+    int col(List<String> names) {
+      for (final name in names) {
+        final i = header.indexOf(norm(name));
+        if (i >= 0) return i;
+      }
+      return -1;
+    }
+
+    final cnI = col([
+      'cn',
+      'consignment number',
+      'consginment number',
+      'tracking number',
+      'track number',
+      'booked packet cn',
+      'consignmentNumber',
+    ]);
+    final refI = col([
+      'ref',
+      'customer reference',
+      'order ref',
+      'orderRefNo',
+      'booked packet order id',
+      'order id',
+    ]);
+    final dateI = col(['booking_date', 'booking date', 'transaction date']);
+    final consigneeI = col([
+      'consignee',
+      'consginee',
+      'consignment name eng',
+      'customer name',
+    ]);
+    final phoneI = col([
+      'phone',
+      'consignee phone',
+      'customer phone',
+      'consignment phone',
+    ]);
+    final cityI = col([
+      'city',
+      'destination',
+      'destination city',
+      'destination city name',
+    ]);
+    final statusI = col([
+      'status',
+      'delivery status',
+      'booked packet status',
+      'rrstatus',
+      'transaction status',
+    ]);
+    final codI = col([
+      'cod',
+      'cod amount',
+      'booked packet collect amount',
+      'invoice payment',
+      'collect amount',
+    ]);
+    final shipI = col([
+      'shipping_charge',
+      'shipping chg',
+      'delivery charges',
+      'shipment charges',
+      'transaction fee',
+    ]);
+    final returnI = col(['return charges', 'reversal fee']);
+    final taxI = col(['tax', 'gst amount', 'transaction tax']);
+    final whGstI = col(['whgst']);
+    final whItI = col(['whit']);
+    final addWhItI = col(['addwhit']);
+    final courierI = col(['courier']);
+    final paymentStatusI = col(['payment status', 'pay status name']);
+    final settlementAmountI = col([
+      'balance payable',
+      'amount paid',
+      'settlement amount',
+      'net payable',
+    ]);
+    final settlementDateI = col([
+      'payment date',
+      'invoice cheque date',
+      'settlement date',
+      'paid on',
+    ]);
+    final settlementRefI = col([
+      'payment period',
+      'invoice cheque no',
+      'chequeno',
+      'cheque no',
+      'instrument number',
+      'payment id',
+    ]);
     String cell(List<String> r, int i) =>
-        i >= 0 && i < r.length ? r[i] : '';
+        i >= 0 && i < r.length ? r[i].trim() : '';
 
     var added = 0;
-    var skipped = 0;
-    final existing = parcels.map((p) => p.cn.toLowerCase()).toSet();
+    var updated = 0;
     for (final row in rows.skip(1)) {
-      final cn = cell(row, cnI);
+      final cn = cell(row, cnI == -1 ? 0 : cnI);
       if (cn.isEmpty) continue;
-      if (existing.contains(cn.toLowerCase())) {
-        skipped++;
-        continue;
+      final courier = cell(row, courierI).isEmpty
+          ? defaultCourier
+          : cell(row, courierI);
+      var index = parcels.indexWhere(
+        (p) => p.courier == courier && p.cn.toLowerCase() == cn.toLowerCase(),
+      );
+      if (index < 0) {
+        index = parcels.indexWhere(
+          (p) => p.cn.toLowerCase() == cn.toLowerCase(),
+        );
       }
-      parcels.add(Parcel(
-        id: uid() + added.toString(),
-        cn: cn,
-        orderRef: cell(row, refI),
-        bookingDate: cell(row, dateI).isEmpty
-            ? dateKey(DateTime.now())
-            : cell(row, dateI),
-        consignee: cell(row, consigneeI),
-        city: cell(row, cityI),
-        courier:
-            cell(row, courierI).isEmpty ? 'TCS' : cell(row, courierI),
-        status: normalizeStatus(cell(row, statusI)),
-        codAmount: toDouble(cell(row, codI)),
-        deliveryCharges: toDouble(cell(row, shipI)),
-        tax: toDouble(cell(row, taxI)),
-      ));
-      existing.add(cn.toLowerCase());
-      added++;
+      final isNew = index < 0;
+      final parcel = isNew
+          ? Parcel(
+              id: uid() + cn,
+              cn: cn,
+              courier: courier,
+              bookingDate: dateKey(DateTime.now()),
+            )
+          : parcels[index];
+      if (isNew) parcels.add(parcel);
+
+      parcel.courier = courier;
+      if (cell(row, refI).isNotEmpty) parcel.orderRef = cell(row, refI);
+      final booking = _csvDate(cell(row, dateI), courier);
+      if (booking.isNotEmpty) parcel.bookingDate = booking;
+      if (cell(row, consigneeI).isNotEmpty) {
+        parcel.consignee = cell(row, consigneeI);
+      }
+      if (cell(row, phoneI).isNotEmpty) parcel.phone = cell(row, phoneI);
+      if (cell(row, cityI).isNotEmpty) parcel.city = cell(row, cityI);
+      final rawStatus = cell(row, statusI);
+      if (rawStatus.isNotEmpty) {
+        parcel.rawStatus = rawStatus;
+        parcel.status = normalizeStatus(rawStatus);
+      }
+      if (toDouble(cell(row, codI)) > 0) {
+        parcel.codAmount = toDouble(cell(row, codI));
+      }
+      if (toDouble(cell(row, shipI)) > 0) {
+        parcel.deliveryCharges = toDouble(cell(row, shipI));
+        parcel.actualCharges = parcel.deliveryCharges;
+      }
+      if (toDouble(cell(row, returnI)) > 0) {
+        parcel.returnCharges = toDouble(cell(row, returnI));
+      }
+      final tax =
+          toDouble(cell(row, taxI)) +
+          toDouble(cell(row, whGstI)) +
+          toDouble(cell(row, whItI)) +
+          toDouble(cell(row, addWhItI));
+      if (tax > 0) parcel.tax = tax;
+      if (toDouble(cell(row, settlementAmountI)) != 0) {
+        parcel.settlementAmount = toDouble(cell(row, settlementAmountI));
+      }
+      final settlementDate = _csvDate(cell(row, settlementDateI), courier);
+      if (settlementDate.isNotEmpty) parcel.settlementDate = settlementDate;
+      final settlementRef = cell(row, settlementRefI);
+      if (settlementRef.isNotEmpty &&
+          !RegExp(r'^\*+$').hasMatch(settlementRef)) {
+        parcel.settlementReference = settlementRef;
+      }
+      final paymentStatus = cell(row, paymentStatusI).toLowerCase();
+      if (paymentStatus == 'y' ||
+          paymentStatus.contains('paid') && !paymentStatus.contains('unpaid') ||
+          paymentStatus.contains('settled')) {
+        parcel.paymentStatus = 'settled';
+      }
+      if (isNew) {
+        added++;
+      } else {
+        updated++;
+      }
     }
-    if (added > 0) {
-      _audit('CSV import', '$added parcels imported, $skipped duplicates skipped');
+    if (added + updated > 0) {
+      _audit('Manual upload', '$added parcels added, $updated updated');
     }
+    await persist();
+    return (added, updated);
+  }
+
+  /// Paste many CNs at once. They are saved as booked parcels, then the
+  /// caller can sync the courier to fetch every available detail.
+  Future<(int, int)> addBulkCns(String courier, String text) async {
+    final cns = text
+        .split(RegExp(r'[\s,;]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    var added = 0;
+    var skipped = 0;
+    for (final cn in cns) {
+      final exists = parcels.any(
+        (p) => p.courier == courier && p.cn.toLowerCase() == cn.toLowerCase(),
+      );
+      if (exists) {
+        skipped++;
+      } else {
+        parcels.add(
+          Parcel(
+            id: uid() + cn,
+            cn: cn,
+            courier: courier,
+            bookingDate: dateKey(DateTime.now()),
+          ),
+        );
+        added++;
+      }
+    }
+    if (added > 0) _audit('Bulk CNs added', '$added $courier CNs');
     await persist();
     return (added, skipped);
   }
 
-  /// Settlement CSV import: rows with a CN column (and optional amount).
+  /// Settlement CSV import: rows with a CN column (and optional amount/date/ref).
   /// Matching parcels are marked Settled. Returns (matched, unmatched CNs).
   Future<(int, List<String>)> importSettlementCsv(String csvText) async {
     final rows = parseCsv(csvText);
     if (rows.isEmpty) return (0, <String>[]);
-    final header = rows.first.map((h) => h.toLowerCase()).toList();
-    final cnI = header.contains('cn') ? header.indexOf('cn') : 0;
+    String norm(String h) =>
+        h.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final header = rows.first.map(norm).toList();
+    int col(List<String> names) {
+      for (final name in names) {
+        final i = header.indexOf(norm(name));
+        if (i >= 0) return i;
+      }
+      return -1;
+    }
+
+    final cnI = col(['cn', 'consignment number', 'tracking number']);
+    final amountI = col([
+      'amount',
+      'amount paid',
+      'balance payable',
+      'settlement amount',
+      'net payable',
+    ]);
+    final dateI = col(['date', 'payment date', 'invoice cheque date']);
+    final refI = col([
+      'reference',
+      'invoice cheque no',
+      'chequeno',
+      'instrument number',
+      'payment id',
+      'transaction id',
+    ]);
+    String cell(List<String> r, int i) =>
+        i >= 0 && i < r.length ? r[i].trim() : '';
     final unmatched = <String>[];
     var matched = 0;
     for (final row in rows.skip(1)) {
-      final cn = cnI < row.length ? row[cnI].trim() : '';
+      final cn = cell(row, cnI == -1 ? 0 : cnI);
       if (cn.isEmpty) continue;
       final i = parcels.indexWhere(
-          (p) => p.cn.toLowerCase() == cn.toLowerCase());
+        (p) => p.cn.toLowerCase() == cn.toLowerCase(),
+      );
       if (i >= 0) {
         parcels[i].paymentStatus = 'settled';
+        if (toDouble(cell(row, amountI)) != 0) {
+          parcels[i].settlementAmount = toDouble(cell(row, amountI));
+        }
+        final d = _csvDate(cell(row, dateI), parcels[i].courier);
+        if (d.isNotEmpty) parcels[i].settlementDate = d;
+        if (cell(row, refI).isNotEmpty) {
+          parcels[i].settlementReference = cell(row, refI);
+        }
         matched++;
       } else {
         unmatched.add(cn);
@@ -455,21 +851,25 @@ class AppStore extends ChangeNotifier {
     if (i >= 0) {
       if (costChanged) {
         p.costHistory.insert(
-            0,
-            CostHistoryEntry(
-                date: dateKey(DateTime.now()),
-                cost: p.totalCost,
-                note: 'Cost updated'));
+          0,
+          CostHistoryEntry(
+            date: dateKey(DateTime.now()),
+            cost: p.totalCost,
+            note: 'Cost updated',
+          ),
+        );
       }
       products[i] = p;
       _audit('Product updated', p.name);
     } else {
       p.costHistory.insert(
-          0,
-          CostHistoryEntry(
-              date: dateKey(DateTime.now()),
-              cost: p.totalCost,
-              note: 'Initial cost'));
+        0,
+        CostHistoryEntry(
+          date: dateKey(DateTime.now()),
+          cost: p.totalCost,
+          note: 'Initial cost',
+        ),
+      );
       products.add(p);
       _audit('Product added', p.name);
     }
@@ -482,11 +882,11 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---- payments ----
-  bool transactionIdExists(String txId, [String? exceptId]) =>
-      payments.any((p) =>
-          p.transactionId.trim().toLowerCase() ==
-              txId.trim().toLowerCase() &&
-          p.id != exceptId);
+  bool transactionIdExists(String txId, [String? exceptId]) => payments.any(
+    (p) =>
+        p.transactionId.trim().toLowerCase() == txId.trim().toLowerCase() &&
+        p.id != exceptId,
+  );
 
   /// Returns an error message if the payment cannot be saved, else null.
   Future<String?> savePayment(Payment p) async {
@@ -500,8 +900,10 @@ class AppStore extends ChangeNotifier {
       _audit('Payment updated', '${p.courier} — ${p.transactionId}');
     } else {
       payments.add(p);
-      _audit('Payment recorded',
-          '${p.courier} — ${p.transactionId} — ${p.amount}');
+      _audit(
+        'Payment recorded',
+        '${p.courier} — ${p.transactionId} — ${p.amount}',
+      );
     }
     await persist();
     return null;
@@ -529,8 +931,7 @@ class AppStore extends ChangeNotifier {
 
   Future<void> saveAdjustment(Adjustment a) async {
     adjustments.insert(0, a);
-    _audit('Manual adjustment',
-        '${a.courier} — ${a.amount} — ${a.reason}');
+    _audit('Manual adjustment', '${a.courier} — ${a.amount} — ${a.reason}');
     await persist();
   }
 
@@ -551,10 +952,13 @@ class AppStore extends ChangeNotifier {
 
   // ---- couriers ----
   CourierConnection connectionFor(String courier) =>
-      courierConnections.firstWhere((c) => c.courier == courier,
-          orElse: () => CourierConnection(courier: courier));
+      courierConnections.firstWhere(
+        (c) => c.courier == courier,
+        orElse: () => CourierConnection(courier: courier),
+      );
 
   Future<void> saveConnection(CourierConnection c) async {
+    c.connected = c.hasRequiredCredentials;
     final i = courierConnections.indexWhere((e) => e.courier == c.courier);
     if (i >= 0) {
       courierConnections[i] = c;
@@ -564,33 +968,227 @@ class AppStore extends ChangeNotifier {
     await persist();
   }
 
-  /// Local validation only — no live API call in Phase 1.
-  String testConnection(CourierConnection c) {
-    if (c.courier == 'TCS') {
-      if (c.clientId.trim().isEmpty) {
-        return 'TCS Client ID is missing. Enter the Client ID from the TCS Developer Portal (API Keys page) and save first.';
+  Future<String> testConnection(CourierConnection c) async {
+    final sample = parcels
+        .where((p) => p.courier == c.courier && p.cn.trim().isNotEmpty)
+        .map((p) => p.cn)
+        .firstOrNull;
+    try {
+      final message = await courierApi.testConnection(c, sampleCn: sample);
+      c.connected = c.hasRequiredCredentials;
+      c.lastSyncMessage = message;
+      await saveConnection(c);
+      return message;
+    } catch (e) {
+      final message = e is CourierApiException ? e.message : e.toString();
+      c.lastSyncMessage = 'Error: $message';
+      await saveConnection(c);
+      return message;
+    }
+  }
+
+  bool get autoSyncDue {
+    if (!isLoggedIn) return false;
+    final now = DateTime.now();
+    for (final c in courierConnections) {
+      if (!c.autoSync || !c.hasRequiredCredentials) continue;
+      final last = DateTime.tryParse(c.lastSyncAt ?? '');
+      if (last == null || now.difference(last).inMinutes >= 30) return true;
+    }
+    return false;
+  }
+
+  Future<List<SyncLog>> syncAllCouriers({String trigger = 'manual'}) async {
+    final logs = <SyncLog>[];
+    for (final c in courierConnections) {
+      if (!c.hasRequiredCredentials) continue;
+      if (trigger == 'auto' && !c.autoSync) continue;
+      logs.add(await syncCourier(c.courier, trigger: trigger));
+    }
+    return logs;
+  }
+
+  Future<SyncLog> syncCourier(
+    String courier, {
+    String trigger = 'manual',
+  }) async {
+    final conn = connectionFor(courier);
+    if (syncingCouriers.contains(courier)) {
+      return SyncLog(
+        id: uid(),
+        timestamp: DateTime.now().toIso8601String(),
+        courier: courier,
+        trigger: trigger,
+        success: false,
+        message: '$courier sync is already running.',
+      );
+    }
+    syncingCouriers.add(courier);
+    notifyListeners();
+    final started = DateTime.now();
+    var checked = 0;
+    var updated = 0;
+    var imported = 0;
+    var failed = 0;
+    var success = true;
+    var message = '';
+    try {
+      if (!conn.hasRequiredCredentials) {
+        throw CourierApiException(conn.credentialHint);
       }
-      return 'OK — Client ID format looks valid. Live tracking is not enabled yet (Phase 2); the app will validate against the TCS API once your subscription is approved.';
+      final courierParcels = parcels
+          .where((p) => p.courier == courier)
+          .toList();
+      if (courierParcels.isEmpty &&
+          !['PostEx', 'Leopards', 'M&P'].contains(courier)) {
+        message = 'No $courier parcels yet. Add/import a CN first, then sync.';
+      } else {
+        final result = await courierApi.fetch(conn, courierParcels);
+        checked = result.checked;
+        failed = result.errors.length;
+        for (final update in result.updates) {
+          final wasImported = _applyCourierUpdate(courier, update);
+          if (wasImported) {
+            imported++;
+          } else {
+            updated++;
+          }
+        }
+        for (final payment in result.payments) {
+          final exists = payments.any(
+            (p) =>
+                p.courier == courier &&
+                p.transactionId.toLowerCase() ==
+                    payment.reference.toLowerCase(),
+          );
+          if (!exists) {
+            payments.add(
+              Payment(
+                id: uid() + payment.reference,
+                date: payment.date,
+                courier: courier,
+                transactionId: payment.reference,
+                amount: payment.amount,
+                bankRef: payment.reference,
+                method: payment.method,
+                note: payment.note,
+              ),
+            );
+          }
+        }
+        success = result.errors.isEmpty;
+        message = result.errors.isEmpty
+            ? '$courier sync complete: $checked checked, $updated updated, $imported imported.'
+            : '$courier sync finished with ${result.errors.length} error(s): ${result.errors.take(3).join(' | ')}';
+      }
+    } catch (e) {
+      success = false;
+      failed = checked == 0 ? 1 : failed;
+      message = e is CourierApiException ? e.message : e.toString();
+    } finally {
+      syncingCouriers.remove(courier);
     }
-    final hasSomething = c.apiKey.trim().isNotEmpty ||
-        c.clientId.trim().isNotEmpty ||
-        c.username.trim().isNotEmpty ||
-        c.accountNumber.trim().isNotEmpty;
-    if (!hasSomething) {
-      return 'No credentials saved for ${c.courier} yet. Enter at least one credential field and save first.';
+
+    conn.connected = conn.hasRequiredCredentials;
+    conn.lastSyncAt = started.toIso8601String();
+    conn.lastSyncMessage = success ? message : 'Error: $message';
+    final log = SyncLog(
+      id: uid(),
+      timestamp: DateTime.now().toIso8601String(),
+      courier: courier,
+      trigger: trigger,
+      success: success,
+      checked: checked,
+      updated: updated,
+      imported: imported,
+      failed: failed,
+      message: message,
+    );
+    syncLogs.insert(0, log);
+    if (syncLogs.length > 100) syncLogs = syncLogs.sublist(0, 100);
+    _audit('Courier sync', '$courier — $message');
+    await persist();
+    return log;
+  }
+
+  bool _applyCourierUpdate(String courier, CourierParcelUpdate update) {
+    var index = parcels.indexWhere(
+      (p) =>
+          p.courier == courier && p.cn.toLowerCase() == update.cn.toLowerCase(),
+    );
+    var imported = false;
+    Parcel parcel;
+    if (index < 0) {
+      parcel = Parcel(
+        id: uid() + update.cn,
+        cn: update.cn,
+        courier: courier,
+        bookingDate: update.bookingDate.isEmpty
+            ? dateKey(DateTime.now())
+            : update.bookingDate,
+      );
+      parcels.add(parcel);
+      imported = true;
+    } else {
+      parcel = parcels[index];
     }
-    return 'OK — credentials saved locally. Live API checks for ${c.courier} come in Phase 2.';
+
+    parcel.status = update.status;
+    parcel.rawStatus = update.rawStatus;
+    parcel.lastSyncedAt = DateTime.now().toIso8601String();
+    if (update.history.isNotEmpty) parcel.trackingHistory = update.history;
+    if (update.consignee.isNotEmpty) parcel.consignee = update.consignee;
+    if (update.phone.isNotEmpty) parcel.phone = update.phone;
+    if (update.city.isNotEmpty) parcel.city = update.city;
+    if (update.orderRef.isNotEmpty) parcel.orderRef = update.orderRef;
+    if (update.bookingDate.isNotEmpty) parcel.bookingDate = update.bookingDate;
+    if (update.deliveryDate != null) parcel.deliveryDate = update.deliveryDate;
+    if (update.returnDate != null) parcel.returnDate = update.returnDate;
+    if (update.codAmount > 0) parcel.codAmount = update.codAmount;
+    if (update.deliveryCharges > 0) {
+      parcel.deliveryCharges = update.deliveryCharges;
+      parcel.actualCharges = update.deliveryCharges;
+    }
+    if (update.returnCharges > 0) parcel.returnCharges = update.returnCharges;
+    if (update.tax > 0) parcel.tax = update.tax;
+    if (update.settlementAmount != 0) {
+      parcel.settlementAmount = update.settlementAmount;
+    }
+    if (update.settlementDate != null) {
+      parcel.settlementDate = update.settlementDate;
+    }
+    if (update.settlementReference.isNotEmpty &&
+        !RegExp(r'^\*+$').hasMatch(update.settlementReference)) {
+      parcel.settlementReference = update.settlementReference;
+    }
+    if (update.settled == true) {
+      parcel.paymentStatus = 'settled';
+    } else if (update.settled == false && parcel.paymentStatus != 'settled') {
+      parcel.paymentStatus = 'pending';
+    }
+
+    for (final order in orders) {
+      if (order.trackingNumber.toLowerCase() != update.cn.toLowerCase()) {
+        continue;
+      }
+      if (order.courier != courier && order.courier.isNotEmpty) continue;
+      order.status = update.status;
+      if (update.deliveryCharges > 0) {
+        order.deliveryCharges = update.deliveryCharges;
+      }
+      if (update.tax > 0) order.tax = update.tax;
+      if (update.settled == true) order.paymentStatus = 'settled';
+    }
+    return imported;
   }
 
   // ---- audit ----
   CourierAudit auditFor(String courier) {
     final ps = parcels.where((p) => p.courier == courier);
     final delivered = ps.where((p) => p.status == 'delivered');
-    final expectedCod =
-        delivered.fold<double>(0, (a, p) => a + p.codAmount);
+    final expectedCod = delivered.fold<double>(0, (a, p) => a + p.codAmount);
     final charges = ps.fold<double>(0, (a, p) => a + p.deliveryCharges);
-    final other = ps.fold<double>(
-        0, (a, p) => a + p.returnCharges + p.tax);
+    final other = ps.fold<double>(0, (a, p) => a + p.returnCharges + p.tax);
     final expectedNet = expectedCod - charges - other;
     final received = payments
         .where((p) => p.courier == courier)
@@ -646,7 +1244,15 @@ class AppStore extends ChangeNotifier {
     if (settings.notifications['shipment_delayed']! &&
         delayedSettlements.isNotEmpty) {
       out.add(
-          '${delayedSettlements.length} delivered parcel(s) unsettled for over 7 days.');
+        '${delayedSettlements.length} delivered parcel(s) unsettled for over 7 days.',
+      );
+    }
+    if (settings.notifications['api_error'] ?? true) {
+      for (final c in courierConnections) {
+        if (c.lastSyncMessage.startsWith('Error:')) {
+          out.add('${c.courier} sync error: ${c.lastSyncMessage.substring(7)}');
+        }
+      }
     }
     if (settings.notifications['parcel_returned']!) {
       final r = parcels.where((p) => p.status == 'returned').length;
@@ -664,6 +1270,7 @@ class AppStore extends ChangeNotifier {
     expenses = [];
     adjustments = [];
     auditTrail = [];
+    syncLogs = [];
     await _save();
     notifyListeners();
   }
@@ -679,6 +1286,7 @@ class AppStore extends ChangeNotifier {
       'expenses': expenses.map((e) => e.toJson()).toList(),
       'adjustments': adjustments.map((e) => e.toJson()).toList(),
       'auditTrail': auditTrail.map((e) => e.toJson()).toList(),
+      'syncLogs': syncLogs.map((e) => e.toJson()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(data);
   }
@@ -687,27 +1295,41 @@ class AppStore extends ChangeNotifier {
   String ordersCsv() {
     final rows = <List<String>>[
       [
-        'OrderID', 'Customer', 'Phone', 'City', 'Product', 'Qty',
-        'SellingPrice', 'COD', 'ProductCost', 'Courier', 'Tracking',
-        'Status', 'PaymentStatus', 'BookingDate', 'Profit'
+        'OrderID',
+        'Customer',
+        'Phone',
+        'City',
+        'Product',
+        'Qty',
+        'SellingPrice',
+        'COD',
+        'ProductCost',
+        'Courier',
+        'Tracking',
+        'Status',
+        'PaymentStatus',
+        'BookingDate',
+        'Profit',
       ],
-      ...orders.map((o) => [
-            o.orderId,
-            o.customerName,
-            o.customerPhone,
-            o.city,
-            o.productName,
-            o.quantity.toString(),
-            o.sellingPrice.toStringAsFixed(0),
-            o.codAmount.toStringAsFixed(0),
-            o.productCost.toStringAsFixed(0),
-            o.courier,
-            o.trackingNumber,
-            o.status,
-            o.paymentStatus,
-            o.bookingDate,
-            o.profit.toStringAsFixed(0),
-          ]),
+      ...orders.map(
+        (o) => [
+          o.orderId,
+          o.customerName,
+          o.customerPhone,
+          o.city,
+          o.productName,
+          o.quantity.toString(),
+          o.sellingPrice.toStringAsFixed(0),
+          o.codAmount.toStringAsFixed(0),
+          o.productCost.toStringAsFixed(0),
+          o.courier,
+          o.trackingNumber,
+          o.status,
+          o.paymentStatus,
+          o.bookingDate,
+          o.profit.toStringAsFixed(0),
+        ],
+      ),
     ];
     return toCsv(rows);
   }
@@ -715,26 +1337,39 @@ class AppStore extends ChangeNotifier {
   String parcelsCsv() {
     final rows = <List<String>>[
       [
-        'CN', 'ref', 'booking_date', 'consignee', 'city', 'courier',
-        'status', 'COD', 'shipping_charge', 'return_charge', 'tax',
-        'delivery_date', 'return_date', 'payment_status'
+        'CN',
+        'ref',
+        'booking_date',
+        'consignee',
+        'city',
+        'courier',
+        'status',
+        'COD',
+        'shipping_charge',
+        'return_charge',
+        'tax',
+        'delivery_date',
+        'return_date',
+        'payment_status',
       ],
-      ...parcels.map((p) => [
-            p.cn,
-            p.orderRef,
-            p.bookingDate,
-            p.consignee,
-            p.city,
-            p.courier,
-            p.status,
-            p.codAmount.toStringAsFixed(0),
-            p.deliveryCharges.toStringAsFixed(0),
-            p.returnCharges.toStringAsFixed(0),
-            p.tax.toStringAsFixed(0),
-            p.deliveryDate ?? '',
-            p.returnDate ?? '',
-            p.paymentStatus,
-          ]),
+      ...parcels.map(
+        (p) => [
+          p.cn,
+          p.orderRef,
+          p.bookingDate,
+          p.consignee,
+          p.city,
+          p.courier,
+          p.status,
+          p.codAmount.toStringAsFixed(0),
+          p.deliveryCharges.toStringAsFixed(0),
+          p.returnCharges.toStringAsFixed(0),
+          p.tax.toStringAsFixed(0),
+          p.deliveryDate ?? '',
+          p.returnDate ?? '',
+          p.paymentStatus,
+        ],
+      ),
     ];
     return toCsv(rows);
   }

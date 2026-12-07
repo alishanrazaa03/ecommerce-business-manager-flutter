@@ -47,21 +47,77 @@ const Map<String, String> statusLabels = {
 
 /// Normalizes a raw status string (e.g. from TCS or a CSV) to a canonical one.
 String normalizeStatus(String raw) {
-  final s = raw.trim().toLowerCase();
-  if (s.contains('deliver') && !s.contains('attempt')) return 'delivered';
+  final s = raw.trim().toLowerCase().replaceAll('_', ' ');
+  if (s.isEmpty) return 'booked';
+  if (s == 'ok') return 'delivered';
+  if (s == 'ro' || s == 'rs') return 'returned';
+  if (s == 'rt') return 'return_in_transit';
+  if (s == 'cn') return 'cancelled';
+  if (s == 'od') return 'out_for_delivery';
+  if (s.contains('delivered to warehouse') ||
+      s.contains('delivered to vendor') ||
+      s.contains('return to sender') ||
+      s.contains('returned to shipper')) {
+    return 'returned';
+  }
+  if (s.contains('out for return') ||
+      s.contains('return in transit') ||
+      s.contains('return - in transit') ||
+      s.contains('return – in transit') ||
+      s.contains('return - out for delivery') ||
+      s.contains('return – out for delivery') ||
+      s.contains('failed delivered') ||
+      s.contains('being return') ||
+      s.contains('ready for return') ||
+      s.contains('unsuccessful return attempt') ||
+      s.contains('en-route to') && s.contains('return')) {
+    return 'return_in_transit';
+  }
   if (s.contains('return to origin') ||
       s.contains('return to shipper') ||
+      s.contains('return to vendor') ||
       s == 'returned' ||
-      s.contains('return')) {
+      s.contains('returned') ||
+      s.contains('rto')) {
     return 'returned';
+  }
+  if (s.contains('out for delivery') ||
+      s.contains('package on route') ||
+      s.contains('package on root') ||
+      s.contains('assign to courier') ||
+      s.contains('assigned to courier')) {
+    return 'out_for_delivery';
+  }
+  if (s == 'pending' ||
+      s.contains('attempt') ||
+      s.contains('delivery under review') ||
+      s.contains('hold for advice') ||
+      s.contains('undelivered')) {
+    return 'delivery_attempted';
+  }
+  if (s == 'delivered' ||
+      s.contains('delivered') ||
+      s.contains('delivery successful') ||
+      s.contains('handed over')) {
+    return 'delivered';
   }
   if (s.contains('cancel')) return 'cancelled';
   if (s.contains('lost')) return 'lost';
   if (s.contains('damage')) return 'damaged';
-  if (s.contains('out for delivery')) return 'out_for_delivery';
-  if (s.contains('picked')) return 'picked_up';
-  if (s.contains('attempt')) return 'delivery_attempted';
-  if (s.contains('transit') || s.contains('in transit')) return 'in_transit';
+  if (s.contains('picked') || s.contains('pickup')) return 'picked_up';
+  if (s.contains('booked') ||
+      s.contains('merchant warehouse') ||
+      s.contains('unbooked')) {
+    return 'booked';
+  }
+  if (s.contains('transit') ||
+      s.contains('warehouse') ||
+      s.contains('route') ||
+      s.contains('arrived') ||
+      s.contains('departed') ||
+      s.contains('in process')) {
+    return 'in_transit';
+  }
   return 'in_transit';
 }
 
@@ -86,10 +142,10 @@ class CostHistoryEntry {
   CostHistoryEntry({required this.date, required this.cost, this.note = ''});
   Map<String, dynamic> toJson() => {'date': date, 'cost': cost, 'note': note};
   factory CostHistoryEntry.fromJson(Map<String, dynamic> j) => CostHistoryEntry(
-        date: j['date'] as String? ?? '',
-        cost: toDouble(j['cost']),
-        note: j['note'] as String? ?? '',
-      );
+    date: j['date'] as String? ?? '',
+    cost: toDouble(j['cost']),
+    note: j['note'] as String? ?? '',
+  );
 }
 
 class Product {
@@ -118,30 +174,30 @@ class Product {
   double get totalCost => purchaseCost + packingCost + otherExpenses;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'sku': sku,
-        'purchaseCost': purchaseCost,
-        'packingCost': packingCost,
-        'otherExpenses': otherExpenses,
-        'sellingPrice': sellingPrice,
-        'stock': stock,
-        'costHistory': costHistory.map((e) => e.toJson()).toList(),
-      };
+    'id': id,
+    'name': name,
+    'sku': sku,
+    'purchaseCost': purchaseCost,
+    'packingCost': packingCost,
+    'otherExpenses': otherExpenses,
+    'sellingPrice': sellingPrice,
+    'stock': stock,
+    'costHistory': costHistory.map((e) => e.toJson()).toList(),
+  };
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
-        id: j['id'] as String? ?? uid(),
-        name: j['name'] as String? ?? '',
-        sku: j['sku'] as String? ?? '',
-        purchaseCost: toDouble(j['purchaseCost']),
-        packingCost: toDouble(j['packingCost']),
-        otherExpenses: toDouble(j['otherExpenses']),
-        sellingPrice: toDouble(j['sellingPrice']),
-        stock: (j['stock'] as num?)?.toInt() ?? 0,
-        costHistory: (j['costHistory'] as List? ?? [])
-            .map((e) => CostHistoryEntry.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    id: j['id'] as String? ?? uid(),
+    name: j['name'] as String? ?? '',
+    sku: j['sku'] as String? ?? '',
+    purchaseCost: toDouble(j['purchaseCost']),
+    packingCost: toDouble(j['packingCost']),
+    otherExpenses: toDouble(j['otherExpenses']),
+    sellingPrice: toDouble(j['sellingPrice']),
+    stock: (j['stock'] as num?)?.toInt() ?? 0,
+    costHistory: (j['costHistory'] as List? ?? [])
+        .map((e) => CostHistoryEntry.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 class Order {
@@ -204,52 +260,51 @@ class Order {
     return 0;
   }
 
-  double get returnedLoss =>
-      (deliveryCharges) + tax + (packingCost * quantity);
+  double get returnedLoss => (deliveryCharges) + tax + (packingCost * quantity);
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'orderId': orderId,
-        'customerName': customerName,
-        'customerPhone': customerPhone,
-        'city': city,
-        'productId': productId,
-        'productName': productName,
-        'quantity': quantity,
-        'sellingPrice': sellingPrice,
-        'codAmount': codAmount,
-        'productCost': productCost,
-        'packingCost': packingCost,
-        'courier': courier,
-        'trackingNumber': trackingNumber,
-        'status': status,
-        'paymentStatus': paymentStatus,
-        'bookingDate': bookingDate,
-        'deliveryCharges': deliveryCharges,
-        'tax': tax,
-      };
+    'id': id,
+    'orderId': orderId,
+    'customerName': customerName,
+    'customerPhone': customerPhone,
+    'city': city,
+    'productId': productId,
+    'productName': productName,
+    'quantity': quantity,
+    'sellingPrice': sellingPrice,
+    'codAmount': codAmount,
+    'productCost': productCost,
+    'packingCost': packingCost,
+    'courier': courier,
+    'trackingNumber': trackingNumber,
+    'status': status,
+    'paymentStatus': paymentStatus,
+    'bookingDate': bookingDate,
+    'deliveryCharges': deliveryCharges,
+    'tax': tax,
+  };
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
-        id: j['id'] as String? ?? uid(),
-        orderId: j['orderId'] as String? ?? '',
-        customerName: j['customerName'] as String? ?? '',
-        customerPhone: j['customerPhone'] as String? ?? '',
-        city: j['city'] as String? ?? '',
-        productId: j['productId'] as String? ?? '',
-        productName: j['productName'] as String? ?? '',
-        quantity: (j['quantity'] as num?)?.toInt() ?? 1,
-        sellingPrice: toDouble(j['sellingPrice']),
-        codAmount: toDouble(j['codAmount']),
-        productCost: toDouble(j['productCost']),
-        packingCost: toDouble(j['packingCost']),
-        courier: j['courier'] as String? ?? 'TCS',
-        trackingNumber: j['trackingNumber'] as String? ?? '',
-        status: j['status'] as String? ?? 'booked',
-        paymentStatus: j['paymentStatus'] as String? ?? 'pending',
-        bookingDate: j['bookingDate'] as String? ?? '',
-        deliveryCharges: toDouble(j['deliveryCharges']),
-        tax: toDouble(j['tax']),
-      );
+    id: j['id'] as String? ?? uid(),
+    orderId: j['orderId'] as String? ?? '',
+    customerName: j['customerName'] as String? ?? '',
+    customerPhone: j['customerPhone'] as String? ?? '',
+    city: j['city'] as String? ?? '',
+    productId: j['productId'] as String? ?? '',
+    productName: j['productName'] as String? ?? '',
+    quantity: (j['quantity'] as num?)?.toInt() ?? 1,
+    sellingPrice: toDouble(j['sellingPrice']),
+    codAmount: toDouble(j['codAmount']),
+    productCost: toDouble(j['productCost']),
+    packingCost: toDouble(j['packingCost']),
+    courier: j['courier'] as String? ?? 'TCS',
+    trackingNumber: j['trackingNumber'] as String? ?? '',
+    status: j['status'] as String? ?? 'booked',
+    paymentStatus: j['paymentStatus'] as String? ?? 'pending',
+    bookingDate: j['bookingDate'] as String? ?? '',
+    deliveryCharges: toDouble(j['deliveryCharges']),
+    tax: toDouble(j['tax']),
+  );
 }
 
 class Parcel {
@@ -271,6 +326,12 @@ class Parcel {
   String paymentStatus; // pending/settled
   double estimatedCharges;
   double actualCharges;
+  String rawStatus;
+  String? lastSyncedAt;
+  List<String> trackingHistory;
+  double settlementAmount;
+  String? settlementDate;
+  String settlementReference;
 
   Parcel({
     required this.id,
@@ -291,51 +352,72 @@ class Parcel {
     this.paymentStatus = 'pending',
     this.estimatedCharges = 0,
     this.actualCharges = 0,
-  }) : bookingDate = bookingDate ?? dateKey(DateTime.now());
+    this.rawStatus = '',
+    this.lastSyncedAt,
+    List<String>? trackingHistory,
+    this.settlementAmount = 0,
+    this.settlementDate,
+    this.settlementReference = '',
+  }) : trackingHistory = trackingHistory ?? [],
+       bookingDate = bookingDate ?? dateKey(DateTime.now());
 
   double get netCodReceivable => codAmount - deliveryCharges - tax;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'cn': cn,
-        'orderRef': orderRef,
-        'bookingDate': bookingDate,
-        'consignee': consignee,
-        'phone': phone,
-        'city': city,
-        'courier': courier,
-        'status': status,
-        'codAmount': codAmount,
-        'deliveryCharges': deliveryCharges,
-        'returnCharges': returnCharges,
-        'tax': tax,
-        'deliveryDate': deliveryDate,
-        'returnDate': returnDate,
-        'paymentStatus': paymentStatus,
-        'estimatedCharges': estimatedCharges,
-        'actualCharges': actualCharges,
-      };
+    'id': id,
+    'cn': cn,
+    'orderRef': orderRef,
+    'bookingDate': bookingDate,
+    'consignee': consignee,
+    'phone': phone,
+    'city': city,
+    'courier': courier,
+    'status': status,
+    'codAmount': codAmount,
+    'deliveryCharges': deliveryCharges,
+    'returnCharges': returnCharges,
+    'tax': tax,
+    'deliveryDate': deliveryDate,
+    'returnDate': returnDate,
+    'paymentStatus': paymentStatus,
+    'estimatedCharges': estimatedCharges,
+    'actualCharges': actualCharges,
+    'rawStatus': rawStatus,
+    'lastSyncedAt': lastSyncedAt,
+    'trackingHistory': trackingHistory,
+    'settlementAmount': settlementAmount,
+    'settlementDate': settlementDate,
+    'settlementReference': settlementReference,
+  };
 
   factory Parcel.fromJson(Map<String, dynamic> j) => Parcel(
-        id: j['id'] as String? ?? uid(),
-        cn: j['cn'] as String? ?? '',
-        orderRef: j['orderRef'] as String? ?? '',
-        bookingDate: j['bookingDate'] as String? ?? '',
-        consignee: j['consignee'] as String? ?? '',
-        phone: j['phone'] as String? ?? '',
-        city: j['city'] as String? ?? '',
-        courier: j['courier'] as String? ?? 'TCS',
-        status: j['status'] as String? ?? 'booked',
-        codAmount: toDouble(j['codAmount']),
-        deliveryCharges: toDouble(j['deliveryCharges']),
-        returnCharges: toDouble(j['returnCharges']),
-        tax: toDouble(j['tax']),
-        deliveryDate: j['deliveryDate'] as String?,
-        returnDate: j['returnDate'] as String?,
-        paymentStatus: j['paymentStatus'] as String? ?? 'pending',
-        estimatedCharges: toDouble(j['estimatedCharges']),
-        actualCharges: toDouble(j['actualCharges']),
-      );
+    id: j['id'] as String? ?? uid(),
+    cn: j['cn'] as String? ?? '',
+    orderRef: j['orderRef'] as String? ?? '',
+    bookingDate: j['bookingDate'] as String? ?? '',
+    consignee: j['consignee'] as String? ?? '',
+    phone: j['phone'] as String? ?? '',
+    city: j['city'] as String? ?? '',
+    courier: j['courier'] as String? ?? 'TCS',
+    status: j['status'] as String? ?? 'booked',
+    codAmount: toDouble(j['codAmount']),
+    deliveryCharges: toDouble(j['deliveryCharges']),
+    returnCharges: toDouble(j['returnCharges']),
+    tax: toDouble(j['tax']),
+    deliveryDate: j['deliveryDate'] as String?,
+    returnDate: j['returnDate'] as String?,
+    paymentStatus: j['paymentStatus'] as String? ?? 'pending',
+    estimatedCharges: toDouble(j['estimatedCharges']),
+    actualCharges: toDouble(j['actualCharges']),
+    rawStatus: j['rawStatus'] as String? ?? '',
+    lastSyncedAt: j['lastSyncedAt'] as String?,
+    trackingHistory: (j['trackingHistory'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList(),
+    settlementAmount: toDouble(j['settlementAmount']),
+    settlementDate: j['settlementDate'] as String?,
+    settlementReference: j['settlementReference'] as String? ?? '',
+  );
 }
 
 class Payment {
@@ -362,28 +444,28 @@ class Payment {
   }) : date = date ?? dateKey(DateTime.now());
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'date': date,
-        'courier': courier,
-        'transactionId': transactionId,
-        'amount': amount,
-        'bankRef': bankRef,
-        'method': method,
-        'bankAccountId': bankAccountId,
-        'note': note,
-      };
+    'id': id,
+    'date': date,
+    'courier': courier,
+    'transactionId': transactionId,
+    'amount': amount,
+    'bankRef': bankRef,
+    'method': method,
+    'bankAccountId': bankAccountId,
+    'note': note,
+  };
 
   factory Payment.fromJson(Map<String, dynamic> j) => Payment(
-        id: j['id'] as String? ?? uid(),
-        date: j['date'] as String? ?? '',
-        courier: j['courier'] as String? ?? 'TCS',
-        transactionId: j['transactionId'] as String? ?? '',
-        amount: toDouble(j['amount']),
-        bankRef: j['bankRef'] as String? ?? '',
-        method: j['method'] as String? ?? 'Bank Transfer',
-        bankAccountId: j['bankAccountId'] as String? ?? '',
-        note: j['note'] as String? ?? '',
-      );
+    id: j['id'] as String? ?? uid(),
+    date: j['date'] as String? ?? '',
+    courier: j['courier'] as String? ?? 'TCS',
+    transactionId: j['transactionId'] as String? ?? '',
+    amount: toDouble(j['amount']),
+    bankRef: j['bankRef'] as String? ?? '',
+    method: j['method'] as String? ?? 'Bank Transfer',
+    bankAccountId: j['bankAccountId'] as String? ?? '',
+    note: j['note'] as String? ?? '',
+  );
 }
 
 class BankAccount {
@@ -402,20 +484,20 @@ class BankAccount {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'bankName': bankName,
-        'title': title,
-        'accountNumber': accountNumber,
-        'iban': iban,
-      };
+    'id': id,
+    'bankName': bankName,
+    'title': title,
+    'accountNumber': accountNumber,
+    'iban': iban,
+  };
 
   factory BankAccount.fromJson(Map<String, dynamic> j) => BankAccount(
-        id: j['id'] as String? ?? uid(),
-        bankName: j['bankName'] as String? ?? '',
-        title: j['title'] as String? ?? '',
-        accountNumber: j['accountNumber'] as String? ?? '',
-        iban: j['iban'] as String? ?? '',
-      );
+    id: j['id'] as String? ?? uid(),
+    bankName: j['bankName'] as String? ?? '',
+    title: j['title'] as String? ?? '',
+    accountNumber: j['accountNumber'] as String? ?? '',
+    iban: j['iban'] as String? ?? '',
+  );
 }
 
 class Expense {
@@ -434,20 +516,20 @@ class Expense {
   }) : date = date ?? dateKey(DateTime.now());
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'date': date,
-        'type': type,
-        'amount': amount,
-        'note': note,
-      };
+    'id': id,
+    'date': date,
+    'type': type,
+    'amount': amount,
+    'note': note,
+  };
 
   factory Expense.fromJson(Map<String, dynamic> j) => Expense(
-        id: j['id'] as String? ?? uid(),
-        date: j['date'] as String? ?? '',
-        type: j['type'] as String? ?? 'Meta',
-        amount: toDouble(j['amount']),
-        note: j['note'] as String? ?? '',
-      );
+    id: j['id'] as String? ?? uid(),
+    date: j['date'] as String? ?? '',
+    type: j['type'] as String? ?? 'Meta',
+    amount: toDouble(j['amount']),
+    note: j['note'] as String? ?? '',
+  );
 }
 
 class Adjustment {
@@ -466,20 +548,20 @@ class Adjustment {
   }) : date = date ?? dateKey(DateTime.now());
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'date': date,
-        'courier': courier,
-        'amount': amount,
-        'reason': reason,
-      };
+    'id': id,
+    'date': date,
+    'courier': courier,
+    'amount': amount,
+    'reason': reason,
+  };
 
   factory Adjustment.fromJson(Map<String, dynamic> j) => Adjustment(
-        id: j['id'] as String? ?? uid(),
-        date: j['date'] as String? ?? '',
-        courier: j['courier'] as String? ?? 'TCS',
-        amount: toDouble(j['amount']),
-        reason: j['reason'] as String? ?? '',
-      );
+    id: j['id'] as String? ?? uid(),
+    date: j['date'] as String? ?? '',
+    courier: j['courier'] as String? ?? 'TCS',
+    amount: toDouble(j['amount']),
+    reason: j['reason'] as String? ?? '',
+  );
 }
 
 class AuditEntry {
@@ -496,18 +578,18 @@ class AuditEntry {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'timestamp': timestamp,
-        'action': action,
-        'detail': detail,
-      };
+    'id': id,
+    'timestamp': timestamp,
+    'action': action,
+    'detail': detail,
+  };
 
   factory AuditEntry.fromJson(Map<String, dynamic> j) => AuditEntry(
-        id: j['id'] as String? ?? uid(),
-        timestamp: j['timestamp'] as String? ?? '',
-        action: j['action'] as String? ?? '',
-        detail: j['detail'] as String? ?? '',
-      );
+    id: j['id'] as String? ?? uid(),
+    timestamp: j['timestamp'] as String? ?? '',
+    action: j['action'] as String? ?? '',
+    detail: j['detail'] as String? ?? '',
+  );
 }
 
 class CourierRate {
@@ -536,30 +618,30 @@ class CourierRate {
   });
 
   Map<String, dynamic> toJson() => {
-        'withinCityDelivery': withinCityDelivery,
-        'withinCityReturn': withinCityReturn,
-        'punjabDelivery': punjabDelivery,
-        'otherProvinceDelivery': otherProvinceDelivery,
-        'weightBased': weightBased,
-        'extraWeight': extraWeight,
-        'fuelSurchargePct': fuelSurchargePct,
-        'codFee': codFee,
-        'taxPct': taxPct,
-        'otherCharges': otherCharges,
-      };
+    'withinCityDelivery': withinCityDelivery,
+    'withinCityReturn': withinCityReturn,
+    'punjabDelivery': punjabDelivery,
+    'otherProvinceDelivery': otherProvinceDelivery,
+    'weightBased': weightBased,
+    'extraWeight': extraWeight,
+    'fuelSurchargePct': fuelSurchargePct,
+    'codFee': codFee,
+    'taxPct': taxPct,
+    'otherCharges': otherCharges,
+  };
 
   factory CourierRate.fromJson(Map<String, dynamic> j) => CourierRate(
-        withinCityDelivery: toDouble(j['withinCityDelivery']),
-        withinCityReturn: toDouble(j['withinCityReturn']),
-        punjabDelivery: toDouble(j['punjabDelivery']),
-        otherProvinceDelivery: toDouble(j['otherProvinceDelivery']),
-        weightBased: toDouble(j['weightBased']),
-        extraWeight: toDouble(j['extraWeight']),
-        fuelSurchargePct: toDouble(j['fuelSurchargePct']),
-        codFee: toDouble(j['codFee']),
-        taxPct: toDouble(j['taxPct']),
-        otherCharges: toDouble(j['otherCharges']),
-      );
+    withinCityDelivery: toDouble(j['withinCityDelivery']),
+    withinCityReturn: toDouble(j['withinCityReturn']),
+    punjabDelivery: toDouble(j['punjabDelivery']),
+    otherProvinceDelivery: toDouble(j['otherProvinceDelivery']),
+    weightBased: toDouble(j['weightBased']),
+    extraWeight: toDouble(j['extraWeight']),
+    fuelSurchargePct: toDouble(j['fuelSurchargePct']),
+    codFee: toDouble(j['codFee']),
+    taxPct: toDouble(j['taxPct']),
+    otherCharges: toDouble(j['otherCharges']),
+  );
 }
 
 class CourierConnection {
@@ -571,6 +653,14 @@ class CourierConnection {
   String username;
   String password;
   bool connected;
+  String apiBaseUrl;
+  String trackingEndpoint;
+  String authHeaderName;
+  String syncFromDate;
+  String locationId;
+  bool autoSync;
+  String? lastSyncAt;
+  String lastSyncMessage;
 
   CourierConnection({
     required this.courier,
@@ -581,18 +671,81 @@ class CourierConnection {
     this.username = '',
     this.password = '',
     this.connected = false,
+    this.apiBaseUrl = '',
+    this.trackingEndpoint = '',
+    this.authHeaderName = '',
+    this.syncFromDate = '',
+    this.locationId = '',
+    this.autoSync = true,
+    this.lastSyncAt,
+    this.lastSyncMessage = '',
   });
 
+  bool get hasRequiredCredentials {
+    switch (courier) {
+      case 'TCS':
+        return clientId.trim().isNotEmpty;
+      case 'PostEx':
+        return apiKey.trim().isNotEmpty;
+      case 'Leopards':
+        return apiKey.trim().isNotEmpty && password.trim().isNotEmpty;
+      case 'M&P':
+        return username.trim().isNotEmpty &&
+            password.trim().isNotEmpty &&
+            accountNumber.trim().isNotEmpty;
+      case 'Call Courier':
+      case 'Pakistan Post':
+        return true;
+      case 'Trax':
+        return apiKey.trim().isNotEmpty || trackingEndpoint.trim().isNotEmpty;
+      case 'Other':
+        return trackingEndpoint.trim().isNotEmpty;
+      default:
+        return apiKey.trim().isNotEmpty ||
+            clientId.trim().isNotEmpty ||
+            username.trim().isNotEmpty;
+    }
+  }
+
+  String get credentialHint {
+    switch (courier) {
+      case 'TCS':
+        return 'TCS Developer Portal Tracking App Client ID required.';
+      case 'PostEx':
+        return 'PostEx merchant API token required.';
+      case 'Leopards':
+        return 'Leopards API key and API password required.';
+      case 'M&P':
+        return 'M&P API username, API password and account number required.';
+      case 'Call Courier':
+        return 'Tracking works by CN; account number is optional.';
+      case 'Pakistan Post':
+        return 'Tracking works by article/CN number; no API key needed.';
+      case 'Trax':
+        return 'Trax/Sonic API key required (from sonic.pk profile).';
+      default:
+        return 'Enter a tracking API endpoint. Use {cn} where the tracking number belongs.';
+    }
+  }
+
   Map<String, dynamic> toJson() => {
-        'courier': courier,
-        'apiKey': apiKey,
-        'apiSecret': apiSecret,
-        'clientId': clientId,
-        'accountNumber': accountNumber,
-        'username': username,
-        'password': password,
-        'connected': connected,
-      };
+    'courier': courier,
+    'apiKey': apiKey,
+    'apiSecret': apiSecret,
+    'clientId': clientId,
+    'accountNumber': accountNumber,
+    'username': username,
+    'password': password,
+    'connected': connected,
+    'apiBaseUrl': apiBaseUrl,
+    'trackingEndpoint': trackingEndpoint,
+    'authHeaderName': authHeaderName,
+    'syncFromDate': syncFromDate,
+    'locationId': locationId,
+    'autoSync': autoSync,
+    'lastSyncAt': lastSyncAt,
+    'lastSyncMessage': lastSyncMessage,
+  };
 
   factory CourierConnection.fromJson(Map<String, dynamic> j) =>
       CourierConnection(
@@ -604,7 +757,99 @@ class CourierConnection {
         username: j['username'] as String? ?? '',
         password: j['password'] as String? ?? '',
         connected: j['connected'] as bool? ?? false,
+        apiBaseUrl: j['apiBaseUrl'] as String? ?? '',
+        trackingEndpoint: j['trackingEndpoint'] as String? ?? '',
+        authHeaderName: j['authHeaderName'] as String? ?? '',
+        syncFromDate: j['syncFromDate'] as String? ?? '',
+        locationId: j['locationId'] as String? ?? '',
+        autoSync: j['autoSync'] as bool? ?? true,
+        lastSyncAt: j['lastSyncAt'] as String?,
+        lastSyncMessage: j['lastSyncMessage'] as String? ?? '',
       );
+}
+
+class SyncLog {
+  final String id;
+  String timestamp;
+  String courier;
+  String trigger;
+  bool success;
+  int checked;
+  int updated;
+  int imported;
+  int failed;
+  String message;
+
+  SyncLog({
+    required this.id,
+    required this.timestamp,
+    required this.courier,
+    this.trigger = 'manual',
+    this.success = true,
+    this.checked = 0,
+    this.updated = 0,
+    this.imported = 0,
+    this.failed = 0,
+    this.message = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'timestamp': timestamp,
+    'courier': courier,
+    'trigger': trigger,
+    'success': success,
+    'checked': checked,
+    'updated': updated,
+    'imported': imported,
+    'failed': failed,
+    'message': message,
+  };
+
+  factory SyncLog.fromJson(Map<String, dynamic> j) => SyncLog(
+    id: j['id'] as String? ?? uid(),
+    timestamp: j['timestamp'] as String? ?? '',
+    courier: j['courier'] as String? ?? '',
+    trigger: j['trigger'] as String? ?? 'manual',
+    success: j['success'] as bool? ?? true,
+    checked: (j['checked'] as num?)?.toInt() ?? 0,
+    updated: (j['updated'] as num?)?.toInt() ?? 0,
+    imported: (j['imported'] as num?)?.toInt() ?? 0,
+    failed: (j['failed'] as num?)?.toInt() ?? 0,
+    message: j['message'] as String? ?? '',
+  );
+}
+
+class AuthAccount {
+  String name;
+  String email;
+  String salt;
+  String passwordHash;
+  String createdAt;
+
+  AuthAccount({
+    required this.name,
+    required this.email,
+    required this.salt,
+    required this.passwordHash,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'email': email,
+    'salt': salt,
+    'passwordHash': passwordHash,
+    'createdAt': createdAt,
+  };
+
+  factory AuthAccount.fromJson(Map<String, dynamic> j) => AuthAccount(
+    name: j['name'] as String? ?? '',
+    email: j['email'] as String? ?? '',
+    salt: j['salt'] as String? ?? '',
+    passwordHash: j['passwordHash'] as String? ?? '',
+    createdAt: j['createdAt'] as String? ?? '',
+  );
 }
 
 class AppSettings {
@@ -632,52 +877,55 @@ class AppSettings {
     this.setupDone = false,
     Map<String, bool>? notifications,
     Map<String, CourierRate>? courierRates,
-  })  : notifications = notifications ??
-            {
-              'payment_received': true,
-              'cod_delayed': true,
-              'parcel_delivered': true,
-              'parcel_returned': true,
-              'shipment_delayed': true,
-              'deduction': true,
-              'payment_mismatch': true,
-              'outstanding': true,
-              'api_error': true,
-            },
-        courierRates = courierRates ?? {};
+  }) : notifications =
+           notifications ??
+           {
+             'payment_received': true,
+             'cod_delayed': true,
+             'parcel_delivered': true,
+             'parcel_returned': true,
+             'shipment_delayed': true,
+             'deduction': true,
+             'payment_mismatch': true,
+             'outstanding': true,
+             'api_error': true,
+           },
+       courierRates = courierRates ?? {};
 
   Map<String, dynamic> toJson() => {
-        'businessName': businessName,
-        'ownerName': ownerName,
-        'email': email,
-        'phone': phone,
-        'city': city,
-        'currency': currency,
-        'defaultPackingCost': defaultPackingCost,
-        'darkMode': darkMode,
-        'setupDone': setupDone,
-        'notifications': notifications,
-        'courierRates': courierRates
-            .map((k, v) => MapEntry(k, v.toJson())),
-      };
+    'businessName': businessName,
+    'ownerName': ownerName,
+    'email': email,
+    'phone': phone,
+    'city': city,
+    'currency': currency,
+    'defaultPackingCost': defaultPackingCost,
+    'darkMode': darkMode,
+    'setupDone': setupDone,
+    'notifications': notifications,
+    'courierRates': courierRates.map((k, v) => MapEntry(k, v.toJson())),
+  };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
-        businessName: j['businessName'] as String? ?? '',
-        ownerName: j['ownerName'] as String? ?? '',
-        email: j['email'] as String? ?? '',
-        phone: j['phone'] as String? ?? '',
-        city: j['city'] as String? ?? '',
-        currency: j['currency'] as String? ?? 'PKR',
-        defaultPackingCost: toDouble(j['defaultPackingCost']),
-        darkMode: j['darkMode'] as bool? ?? true,
-        setupDone: j['setupDone'] as bool? ?? false,
-        notifications: (j['notifications'] as Map<String, dynamic>?)
-                ?.map((k, v) => MapEntry(k, v as bool? ?? true)),
-        courierRates: (j['courierRates'] as Map<String, dynamic>?)
-                ?.map((k, v) =>
-                    MapEntry(k, CourierRate.fromJson(v as Map<String, dynamic>))) ??
-            {},
-      );
+    businessName: j['businessName'] as String? ?? '',
+    ownerName: j['ownerName'] as String? ?? '',
+    email: j['email'] as String? ?? '',
+    phone: j['phone'] as String? ?? '',
+    city: j['city'] as String? ?? '',
+    currency: j['currency'] as String? ?? 'PKR',
+    defaultPackingCost: toDouble(j['defaultPackingCost']),
+    darkMode: j['darkMode'] as bool? ?? true,
+    setupDone: j['setupDone'] as bool? ?? false,
+    notifications: (j['notifications'] as Map<String, dynamic>?)?.map(
+      (k, v) => MapEntry(k, v as bool? ?? true),
+    ),
+    courierRates:
+        (j['courierRates'] as Map<String, dynamic>?)?.map(
+          (k, v) =>
+              MapEntry(k, CourierRate.fromJson(v as Map<String, dynamic>)),
+        ) ??
+        {},
+  );
 }
 
 /// Minimal CSV parser: handles quoted fields and commas inside quotes.
@@ -732,5 +980,4 @@ String toCsv(List<List<String>> rows) {
   return rows.map((r) => r.map(esc).join(',')).join('\n');
 }
 
-String jsonEncodeList(List<Map<String, dynamic>> items) =>
-    jsonEncode(items);
+String jsonEncodeList(List<Map<String, dynamic>> items) => jsonEncode(items);

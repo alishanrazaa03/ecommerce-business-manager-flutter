@@ -86,8 +86,7 @@ ThemeData buildTheme({required bool dark}) {
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.danger),
       ),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: dark ? AppColors.navyDeep : Colors.white,

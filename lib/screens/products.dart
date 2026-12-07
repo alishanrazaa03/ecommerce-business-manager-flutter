@@ -1,6 +1,7 @@
 // Products: searchable list, add/edit form with live total-cost preview,
 // and a detail view showing the preserved cost history.
 import 'package:material_ui/material_ui.dart';
+
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -28,9 +29,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
         if (_query.isNotEmpty) {
           final q = _query.toLowerCase();
           list = list
-              .where((p) =>
-                  p.name.toLowerCase().contains(q) ||
-                  p.sku.toLowerCase().contains(q))
+              .where(
+                (p) =>
+                    p.name.toLowerCase().contains(q) ||
+                    p.sku.toLowerCase().contains(q),
+              )
               .toList();
         }
         return Scaffold(
@@ -61,8 +64,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         message: store.products.isEmpty
                             ? 'Add your first product with its cost and selling price — orders will use this cost automatically.'
                             : 'No products match this search.',
-                        buttonLabel:
-                            store.products.isEmpty ? 'Add your first product' : null,
+                        buttonLabel: store.products.isEmpty
+                            ? 'Add your first product'
+                            : null,
                         onButton: store.products.isEmpty
                             ? () => _openForm(context, null)
                             : null,
@@ -78,33 +82,44 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               leading: CircleAvatar(
                                 backgroundColor: const Color(0xFFE8F0FE),
                                 child: Text(
-                                    p.name.isEmpty
-                                        ? '?'
-                                        : p.name[0].toUpperCase(),
-                                    style: const TextStyle(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w700)),
+                                  p.name.isEmpty
+                                      ? '?'
+                                      : p.name[0].toUpperCase(),
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
-                              title: Text(p.name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.cardText)),
+                              title: Text(
+                                p.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.cardText,
+                                ),
+                              ),
                               subtitle: Text(
-                                  'SKU: ${p.sku.isEmpty ? '—' : p.sku}\nCost: ${money(p.totalCost, store.settings.currency)}  •  Price: ${money(p.sellingPrice, store.settings.currency)}  •  Stock: ${p.stock}',
-                                  style: const TextStyle(
-                                      color: AppColors.cardMuted)),
+                                'SKU: ${p.sku.isEmpty ? '—' : p.sku}\nCost: ${money(p.totalCost, store.settings.currency)}  •  Price: ${money(p.sellingPrice, store.settings.currency)}  •  Stock: ${p.stock}',
+                                style: const TextStyle(
+                                  color: AppColors.cardMuted,
+                                ),
+                              ),
                               isThreeLine: true,
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.edit,
-                                        color: AppColors.primary),
+                                    icon: const Icon(
+                                      Icons.edit,
+                                      color: AppColors.primary,
+                                    ),
                                     onPressed: () => _openForm(context, p),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.delete,
-                                        color: AppColors.danger),
+                                    icon: const Icon(
+                                      Icons.delete,
+                                      color: AppColors.danger,
+                                    ),
                                     onPressed: () => _delete(context, p),
                                   ),
                                 ],
@@ -124,22 +139,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _openForm(BuildContext context, Product? existing) async {
     await Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) =>
-                ProductFormScreen(store: widget.store, existing: existing)));
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            ProductFormScreen(store: widget.store, existing: existing),
+      ),
+    );
   }
 
   Future<void> _openDetail(BuildContext context, Product p) async {
     await Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => ProductDetailScreen(store: widget.store, product: p)));
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailScreen(store: widget.store, product: p),
+      ),
+    );
   }
 
   Future<void> _delete(BuildContext context, Product p) async {
-    final ok = await confirmDialog(context, 'Delete product',
-        'Delete "${p.name}"? Orders already saved keep their own cost snapshot, so old orders are not affected.');
+    final ok = await confirmDialog(
+      context,
+      'Delete product',
+      'Delete "${p.name}"? Orders already saved keep their own cost snapshot, so old orders are not affected.',
+    );
     if (!ok) return;
     await widget.store.deleteProduct(p.id);
     if (context.mounted) showSnack(context, 'Product deleted');
@@ -172,21 +194,33 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _name = TextEditingController(text: e?.name ?? '');
     _sku = TextEditingController(text: e?.sku ?? '');
     _purchase = TextEditingController(
-        text: e == null ? '' : e.purchaseCost.toStringAsFixed(0));
+      text: e == null ? '' : e.purchaseCost.toStringAsFixed(0),
+    );
     _packing = TextEditingController(
-        text: e == null
-            ? widget.store.settings.defaultPackingCost.toStringAsFixed(0)
-            : e.packingCost.toStringAsFixed(0));
+      text: e == null
+          ? widget.store.settings.defaultPackingCost.toStringAsFixed(0)
+          : e.packingCost.toStringAsFixed(0),
+    );
     _other = TextEditingController(
-        text: e == null ? '0' : e.otherExpenses.toStringAsFixed(0));
+      text: e == null ? '0' : e.otherExpenses.toStringAsFixed(0),
+    );
     _price = TextEditingController(
-        text: e == null ? '' : e.sellingPrice.toStringAsFixed(0));
+      text: e == null ? '' : e.sellingPrice.toStringAsFixed(0),
+    );
     _stock = TextEditingController(text: '${e?.stock ?? 0}');
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _sku, _purchase, _packing, _other, _price, _stock]) {
+    for (final c in [
+      _name,
+      _sku,
+      _purchase,
+      _packing,
+      _other,
+      _price,
+      _stock,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -212,8 +246,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       stock: int.tryParse(_stock.text) ?? 0,
       costHistory: e?.costHistory ?? [],
     );
-    await widget.store.saveProduct(p,
-        costChanged: e != null && (p.totalCost - oldTotal).abs() > 0.001);
+    await widget.store.saveProduct(
+      p,
+      costChanged: e != null && (p.totalCost - oldTotal).abs() > 0.001,
+    );
     if (!mounted) return;
     showSnack(context, e == null ? 'Product saved' : 'Product updated');
     Navigator.pop(context);
@@ -223,32 +259,36 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-          title: Text(
-              widget.existing == null ? 'Add Product' : 'Edit Product')),
+        title: Text(widget.existing == null ? 'Add Product' : 'Edit Product'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             AppTextField(
-                controller: _name,
-                label: 'Product Name',
-                validator: (v) => requiredValidator(v, 'Product name')),
+              controller: _name,
+              label: 'Product Name',
+              validator: (v) => requiredValidator(v, 'Product name'),
+            ),
             AppTextField(controller: _sku, label: 'SKU'),
             AppTextField(
-                controller: _purchase,
-                label: 'Purchase / Manufacturing Cost (PKR)',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Purchase cost')),
+              controller: _purchase,
+              label: 'Purchase / Manufacturing Cost (PKR)',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Purchase cost'),
+            ),
             AppTextField(
-                controller: _packing,
-                label: 'Packaging Cost (PKR)',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Packing cost')),
+              controller: _packing,
+              label: 'Packaging Cost (PKR)',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Packing cost'),
+            ),
             AppTextField(
-                controller: _other,
-                label: 'Other Expenses (PKR)',
-                keyboardType: TextInputType.number),
+              controller: _other,
+              label: 'Other Expenses (PKR)',
+              keyboardType: TextInputType.number,
+            ),
             Card(
               color: const Color(0xFFE8F0FE),
               child: Padding(
@@ -256,41 +296,51 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Total Product Cost',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.cardText)),
-                    Text(money(_totalCost),
-                        style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary)),
+                    const Text(
+                      'Total Product Cost',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.cardText,
+                      ),
+                    ),
+                    Text(
+                      money(_totalCost),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 12),
             AppTextField(
-                controller: _price,
-                label: 'Selling Price (PKR)',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Selling price')),
+              controller: _price,
+              label: 'Selling Price (PKR)',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Selling price'),
+            ),
             AppTextField(
-                controller: _stock,
-                label: 'Stock Available',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Stock')),
+              controller: _stock,
+              label: 'Stock Available',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Stock'),
+            ),
             const SizedBox(height: 8),
             const Text(
-                'Changing a product cost never changes old orders — each order keeps the cost from the day it was saved.',
-                style: TextStyle(color: AppColors.cardMuted, fontSize: 13)),
+              'Changing a product cost never changes old orders — each order keeps the cost from the day it was saved.',
+              style: TextStyle(color: AppColors.cardMuted, fontSize: 13),
+            ),
             const SizedBox(height: 16),
             ElevatedButton(
-                onPressed: () {
-                  setState(() {});
-                  _save();
-                },
-                child: const Text('Save Product')),
+              onPressed: () {
+                setState(() {});
+                _save();
+              },
+              child: const Text('Save Product'),
+            ),
             const SizedBox(height: 24),
           ],
         ),
@@ -302,13 +352,17 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 class ProductDetailScreen extends StatelessWidget {
   final AppStore store;
   final Product product;
-  const ProductDetailScreen(
-      {super.key, required this.store, required this.product});
+  const ProductDetailScreen({
+    super.key,
+    required this.store,
+    required this.product,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final ordersForProduct =
-        store.orders.where((o) => o.productId == product.id).toList();
+    final ordersForProduct = store.orders
+        .where((o) => o.productId == product.id)
+        .toList();
     final deliveredProfit = ordersForProduct
         .where((o) => o.status == 'delivered')
         .fold<double>(0, (a, o) => a + o.profit);
@@ -339,34 +393,47 @@ class ProductDetailScreen extends StatelessWidget {
           const SectionTitle('Cost History'),
           if (product.costHistory.isEmpty)
             const Card(
-                child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No cost changes recorded yet.',
-                        style: TextStyle(color: AppColors.cardMuted))))
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'No cost changes recorded yet.',
+                  style: TextStyle(color: AppColors.cardMuted),
+                ),
+              ),
+            )
           else
             for (final h in product.costHistory)
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: const Icon(Icons.history, color: AppColors.primary),
-                  title: Text(money(h.cost),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.cardText)),
-                  subtitle: Text(h.date,
-                      style: const TextStyle(color: AppColors.cardMuted)),
-                  trailing: Text(h.note,
-                      style: const TextStyle(color: AppColors.cardMuted)),
+                  title: Text(
+                    money(h.cost),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.cardText,
+                    ),
+                  ),
+                  subtitle: Text(
+                    h.date,
+                    style: const TextStyle(color: AppColors.cardMuted),
+                  ),
+                  trailing: Text(
+                    h.note,
+                    style: const TextStyle(color: AppColors.cardMuted),
+                  ),
                 ),
               ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: () {
               Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => ProductFormScreen(
-                          store: store, existing: product)));
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      ProductFormScreen(store: store, existing: product),
+                ),
+              );
             },
             icon: const Icon(Icons.edit),
             label: const Text('Edit Product'),
@@ -383,10 +450,13 @@ class ProductDetailScreen extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(color: AppColors.cardMuted)),
-          Text(value,
-              style: TextStyle(
-                  fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-                  color: AppColors.cardText)),
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              color: AppColors.cardText,
+            ),
+          ),
         ],
       ),
     );

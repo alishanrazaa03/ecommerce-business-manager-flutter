@@ -2,6 +2,7 @@
 // into the order at save time so later product price changes never rewrite
 // old orders.
 import 'package:material_ui/material_ui.dart';
+
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -33,11 +34,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
         if (_query.isNotEmpty) {
           final q = _query.toLowerCase();
           list = list
-              .where((o) =>
-                  o.orderId.toLowerCase().contains(q) ||
-                  o.customerName.toLowerCase().contains(q) ||
-                  o.trackingNumber.toLowerCase().contains(q) ||
-                  o.customerPhone.contains(q))
+              .where(
+                (o) =>
+                    o.orderId.toLowerCase().contains(q) ||
+                    o.customerName.toLowerCase().contains(q) ||
+                    o.trackingNumber.toLowerCase().contains(q) ||
+                    o.customerPhone.contains(q),
+              )
               .toList();
         }
         return Scaffold(
@@ -64,20 +67,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: ['All', 'booked', 'in_transit', 'delivered',
-                            'returned', 'cancelled']
-                        .map((s) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(s == 'All'
-                                    ? 'All'
-                                    : statusLabels[s] ?? s),
-                                selected: _statusFilter == s,
-                                onSelected: (_) =>
-                                    setState(() => _statusFilter = s),
+                    children:
+                        [
+                              'All',
+                              'booked',
+                              'in_transit',
+                              'delivered',
+                              'returned',
+                              'cancelled',
+                            ]
+                            .map(
+                              (s) => Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    s == 'All' ? 'All' : statusLabels[s] ?? s,
+                                  ),
+                                  selected: _statusFilter == s,
+                                  onSelected: (_) =>
+                                      setState(() => _statusFilter = s),
+                                ),
                               ),
-                            ))
-                        .toList(),
+                            )
+                            .toList(),
                   ),
                 ),
               ),
@@ -90,8 +102,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         message: store.orders.isEmpty
                             ? 'Add your first order — customer, product, COD and courier — and it will show up here.'
                             : 'No orders match this search or filter.',
-                        buttonLabel:
-                            store.orders.isEmpty ? 'Add your first order' : null,
+                        buttonLabel: store.orders.isEmpty
+                            ? 'Add your first order'
+                            : null,
                         onButton: store.orders.isEmpty
                             ? () => _openForm(context, null)
                             : null,
@@ -105,34 +118,41 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             margin: const EdgeInsets.only(bottom: 10),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor:
-                                    const Color(0xFFE8F0FE),
+                                backgroundColor: const Color(0xFFE8F0FE),
                                 child: Text(
-                                    o.customerName.isEmpty
-                                        ? '?'
-                                        : o.customerName[0].toUpperCase(),
-                                    style: const TextStyle(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w700)),
+                                  o.customerName.isEmpty
+                                      ? '?'
+                                      : o.customerName[0].toUpperCase(),
+                                  style: const TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                               title: Text(
-                                  '${o.orderId} — ${o.customerName}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.cardText)),
+                                '${o.orderId} — ${o.customerName}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.cardText,
+                                ),
+                              ),
                               subtitle: Text(
-                                  '${o.productName} × ${o.quantity} • ${o.courier} • ${o.bookingDate}',
-                                  style: const TextStyle(
-                                      color: AppColors.cardMuted)),
+                                '${o.productName} × ${o.quantity} • ${o.courier} • ${o.bookingDate}',
+                                style: const TextStyle(
+                                  color: AppColors.cardMuted,
+                                ),
+                              ),
                               trailing: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Text(money(o.codAmount,
-                                      store.settings.currency),
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.cardText)),
+                                  Text(
+                                    money(o.codAmount, store.settings.currency),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.cardText,
+                                    ),
+                                  ),
                                   const SizedBox(height: 4),
                                   statusChip(o.status),
                                 ],
@@ -152,9 +172,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Future<void> _openForm(BuildContext context, Order? existing) async {
     await Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => OrderFormScreen(store: widget.store, existing: existing)));
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            OrderFormScreen(store: widget.store, existing: existing),
+      ),
+    );
   }
 }
 
@@ -196,15 +219,21 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
     _city = TextEditingController(text: e?.city ?? '');
     _qty = TextEditingController(text: '${e?.quantity ?? 1}');
     _price = TextEditingController(
-        text: e == null ? '' : e.sellingPrice.toStringAsFixed(0));
+      text: e == null ? '' : e.sellingPrice.toStringAsFixed(0),
+    );
     _cod = TextEditingController(
-        text: e == null ? '' : e.codAmount.toStringAsFixed(0));
+      text: e == null ? '' : e.codAmount.toStringAsFixed(0),
+    );
     _tracking = TextEditingController(text: e?.trackingNumber ?? '');
-    _date = TextEditingController(text: e?.bookingDate ?? dateKey(DateTime.now()));
+    _date = TextEditingController(
+      text: e?.bookingDate ?? dateKey(DateTime.now()),
+    );
     _deliveryCharges = TextEditingController(
-        text: e == null ? '0' : e.deliveryCharges.toStringAsFixed(0));
+      text: e == null ? '0' : e.deliveryCharges.toStringAsFixed(0),
+    );
     _tax = TextEditingController(
-        text: e == null ? '0' : e.tax.toStringAsFixed(0));
+      text: e == null ? '0' : e.tax.toStringAsFixed(0),
+    );
     _productId = e?.productId ?? '';
     _courier = e?.courier ?? 'TCS';
     _status = e?.status ?? 'booked';
@@ -237,8 +266,17 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
   @override
   void dispose() {
     for (final c in [
-      _orderId, _customer, _phone, _city, _qty, _price, _cod, _tracking,
-      _date, _deliveryCharges, _tax
+      _orderId,
+      _customer,
+      _phone,
+      _city,
+      _qty,
+      _price,
+      _cod,
+      _tracking,
+      _date,
+      _deliveryCharges,
+      _tax,
     ]) {
       c.dispose();
     }
@@ -273,14 +311,19 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
     );
     await store.saveOrder(order);
     if (!mounted) return;
-    showSnack(context,
-        widget.existing == null ? 'Order saved' : 'Order updated');
+    showSnack(
+      context,
+      widget.existing == null ? 'Order saved' : 'Order updated',
+    );
     Navigator.pop(context);
   }
 
   Future<void> _delete() async {
-    final ok = await confirmDialog(context, 'Delete order',
-        'Delete order ${_orderId.text}? This cannot be undone.');
+    final ok = await confirmDialog(
+      context,
+      'Delete order',
+      'Delete order ${_orderId.text}? This cannot be undone.',
+    );
     if (!ok) return;
     await widget.store.deleteOrder(widget.existing!.id);
     if (!mounted) return;
@@ -293,42 +336,54 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
     final store = widget.store;
     return Scaffold(
       appBar: AppBar(
-          title: Text(widget.existing == null ? 'Add Order' : 'Edit Order')),
+        title: Text(widget.existing == null ? 'Add Order' : 'Edit Order'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             AppTextField(
-                controller: _orderId,
-                label: 'Order ID',
-                validator: (v) => requiredValidator(v, 'Order ID')),
+              controller: _orderId,
+              label: 'Order ID',
+              validator: (v) => requiredValidator(v, 'Order ID'),
+            ),
             AppTextField(
-                controller: _customer,
-                label: 'Customer Name',
-                validator: (v) => requiredValidator(v, 'Customer name')),
+              controller: _customer,
+              label: 'Customer Name',
+              validator: (v) => requiredValidator(v, 'Customer name'),
+            ),
             AppTextField(
-                controller: _phone,
-                label: 'Customer Phone',
-                keyboardType: TextInputType.phone),
+              controller: _phone,
+              label: 'Customer Phone',
+              keyboardType: TextInputType.phone,
+            ),
             AppTextField(
-                controller: _city,
-                label: 'City',
-                validator: (v) => requiredValidator(v, 'City')),
+              controller: _city,
+              label: 'City',
+              validator: (v) => requiredValidator(v, 'City'),
+            ),
             DropdownButtonFormField<String>(
               initialValue: _productId.isEmpty ? null : _productId,
               decoration: const InputDecoration(labelText: 'Product'),
               items: store.products
-                  .map((p) => DropdownMenuItem(
-                      value: p.id, child: Text('${p.name} — ${money(p.sellingPrice, store.settings.currency)}')))
+                  .map(
+                    (p) => DropdownMenuItem(
+                      value: p.id,
+                      child: Text(
+                        '${p.name} — ${money(p.sellingPrice, store.settings.currency)}',
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (v) {
                 if (v == null) return;
                 setState(() => _productId = v);
                 _applyProductDefaults();
               },
-              validator: (v) =>
-                  v == null ? 'Please select a product (add one in Products first)' : null,
+              validator: (v) => v == null
+                  ? 'Please select a product (add one in Products first)'
+                  : null,
             ),
             const SizedBox(height: 12),
             if (store.products.isEmpty)
@@ -337,26 +392,29 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.info, color: AppColors.warning),
                   title: const Text(
-                      'No products yet. Add a product in the Products tab first, then come back here.',
-                      style: TextStyle(
-                          fontSize: 13, color: AppColors.cardText)),
+                    'No products yet. Add a product in the Products tab first, then come back here.',
+                    style: TextStyle(fontSize: 13, color: AppColors.cardText),
+                  ),
                 ),
               ),
             AppTextField(
-                controller: _qty,
-                label: 'Quantity',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Quantity')),
+              controller: _qty,
+              label: 'Quantity',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Quantity'),
+            ),
             AppTextField(
-                controller: _price,
-                label: 'Selling Price (PKR)',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Selling price')),
+              controller: _price,
+              label: 'Selling Price (PKR)',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Selling price'),
+            ),
             AppTextField(
-                controller: _cod,
-                label: 'COD Amount (PKR)',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'COD amount')),
+              controller: _cod,
+              label: 'COD Amount (PKR)',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'COD amount'),
+            ),
             DropdownButtonFormField<String>(
               initialValue: _courier,
               decoration: const InputDecoration(labelText: 'Courier'),
@@ -370,10 +428,15 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
             DropdownButtonFormField<String>(
               initialValue: _status,
               decoration: const InputDecoration(labelText: 'Order Status'),
-              items: ['booked', 'in_transit', 'delivered', 'returned', 'cancelled']
-                  .map((s) => DropdownMenuItem(
-                      value: s, child: Text(statusLabels[s] ?? s)))
-                  .toList(),
+              items:
+                  ['booked', 'in_transit', 'delivered', 'returned', 'cancelled']
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s,
+                          child: Text(statusLabels[s] ?? s),
+                        ),
+                      )
+                      .toList(),
               onChanged: (v) => setState(() => _status = v ?? 'booked'),
             ),
             const SizedBox(height: 12),
@@ -389,15 +452,17 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
             const SizedBox(height: 12),
             DateField(controller: _date, label: 'Booking Date'),
             AppTextField(
-                controller: _deliveryCharges,
-                label: 'Delivery Charges (PKR)',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Delivery charges')),
+              controller: _deliveryCharges,
+              label: 'Delivery Charges (PKR)',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Delivery charges'),
+            ),
             AppTextField(
-                controller: _tax,
-                label: 'Tax (PKR)',
-                keyboardType: TextInputType.number,
-                validator: (v) => numberValidator(v, 'Tax')),
+              controller: _tax,
+              label: 'Tax (PKR)',
+              keyboardType: TextInputType.number,
+              validator: (v) => numberValidator(v, 'Tax'),
+            ),
             if (_selectedProduct != null)
               Card(
                 child: Padding(
@@ -405,15 +470,22 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Cost snapshot (saved with this order)',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.cardText)),
+                      const Text(
+                        'Cost snapshot (saved with this order)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.cardText,
+                        ),
+                      ),
                       const SizedBox(height: 6),
-                      MoneyRow('Product cost (each)',
-                          _selectedProduct!.totalCost),
-                      MoneyRow('Packing cost (each)',
-                          _selectedProduct!.packingCost),
+                      MoneyRow(
+                        'Product cost (each)',
+                        _selectedProduct!.totalCost,
+                      ),
+                      MoneyRow(
+                        'Packing cost (each)',
+                        _selectedProduct!.packingCost,
+                      ),
                     ],
                   ),
                 ),
@@ -425,8 +497,9 @@ class _OrderFormScreenState extends State<OrderFormScreen> {
               OutlinedButton(
                 onPressed: _delete,
                 style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger)),
+                  foregroundColor: AppColors.danger,
+                  side: const BorderSide(color: AppColors.danger),
+                ),
                 child: const Text('Delete Order'),
               ),
             ],

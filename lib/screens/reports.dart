@@ -2,6 +2,7 @@
 // charts where useful, and CSV export for every report.
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -47,7 +48,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 items: _reportNames
                     .map((r) => DropdownMenuItem(value: r, child: Text(r)))
                     .toList(),
-                onChanged: (v) => setState(() => _selected = v ?? _reportNames.first),
+                onChanged: (v) =>
+                    setState(() => _selected = v ?? _reportNames.first),
               ),
             ),
             Padding(
@@ -57,15 +59,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: store.dateFilterLabel,
-                      decoration:
-                          const InputDecoration(labelText: 'Date range'),
-                      items: const [
-                        'Today', 'Yesterday', 'Last 7 Days', 'Last 30 Days',
-                        'This Month', 'Previous Month', 'All Time'
-                      ]
-                          .map((o) =>
-                              DropdownMenuItem(value: o, child: Text(o)))
-                          .toList(),
+                      decoration: const InputDecoration(
+                        labelText: 'Date range',
+                      ),
+                      items:
+                          const [
+                                'Today',
+                                'Yesterday',
+                                'Last 7 Days',
+                                'Last 30 Days',
+                                'This Month',
+                                'Previous Month',
+                                'All Time',
+                              ]
+                              .map(
+                                (o) =>
+                                    DropdownMenuItem(value: o, child: Text(o)),
+                              )
+                              .toList(),
                       onChanged: (v) {
                         if (v == null) return;
                         setState(() => store.dateFilterLabel = v);
@@ -79,8 +90,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       initialValue: store.courierFilter,
                       decoration: const InputDecoration(labelText: 'Courier'),
                       items: ['All', ...couriers]
-                          .map((o) =>
-                              DropdownMenuItem(value: o, child: Text(o)))
+                          .map(
+                            (o) => DropdownMenuItem(value: o, child: Text(o)),
+                          )
                           .toList(),
                       onChanged: (v) {
                         if (v == null) return;
@@ -105,11 +117,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           onPressed: () async {
                             final csv = _reportCsv(store, _selected);
                             final ok = await saveTextFile(
-                                'report-${_selected.toLowerCase().replaceAll(' ', '-')}.csv',
-                                csv);
+                              'report-${_selected.toLowerCase().replaceAll(' ', '-')}.csv',
+                              csv,
+                            );
                             if (context.mounted) {
-                              showSnack(context,
-                                  ok ? 'Report CSV saved' : 'Export cancelled');
+                              showSnack(
+                                context,
+                                ok ? 'Report CSV saved' : 'Export cancelled',
+                              );
                             }
                           },
                           icon: const Icon(Icons.download),
@@ -121,10 +136,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         child: OutlinedButton.icon(
                           onPressed: () async {
                             final ok = await saveTextFile(
-                                'ecom-audit-export.csv', store.ordersCsv());
+                              'ecom-audit-export.csv',
+                              store.ordersCsv(),
+                            );
                             if (context.mounted) {
-                              showSnack(context,
-                                  ok ? 'Orders CSV saved' : 'Export cancelled');
+                              showSnack(
+                                context,
+                                ok ? 'Orders CSV saved' : 'Export cancelled',
+                              );
                             }
                           },
                           icon: const Icon(Icons.table_chart),
@@ -143,22 +162,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Widget _card(Widget child) => Card(
-        margin: const EdgeInsets.only(bottom: 10),
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
-      );
+    margin: const EdgeInsets.only(bottom: 10),
+    child: Padding(padding: const EdgeInsets.all(16), child: child),
+  );
 
   Widget _kv(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: const TextStyle(color: AppColors.cardMuted)),
-            Text(value,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w600, color: AppColors.cardText)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(color: AppColors.cardMuted)),
+        Text(
+          value,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AppColors.cardText,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _reportBody(AppStore store, String name) {
     final st = store.stats;
@@ -176,23 +199,33 @@ class _ReportsScreenState extends State<ReportsScreen> {
         if (days.isEmpty) return _empty('No delivered sales in this period.');
         return Column(
           children: [
-            _card(Column(children: [
-              MoneyRow('Total sales (delivered)', st.totalCod),
-              _kv('Delivered orders', '${st.delivered}'),
-            ])),
-            for (final d in days)
-              _card(Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            _card(
+              Column(
                 children: [
-                  Text(d,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.cardText)),
-                  Text(
-                      '${byDayCount[d]} order(s) — ${money(byDay[d]!, cur)}',
-                      style: const TextStyle(color: AppColors.cardText)),
+                  MoneyRow('Total sales (delivered)', st.totalCod),
+                  _kv('Delivered orders', '${st.delivered}'),
                 ],
-              )),
+              ),
+            ),
+            for (final d in days)
+              _card(
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      d,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.cardText,
+                      ),
+                    ),
+                    Text(
+                      '${byDayCount[d]} order(s) — ${money(byDay[d]!, cur)}',
+                      style: const TextStyle(color: AppColors.cardText),
+                    ),
+                  ],
+                ),
+              ),
           ],
         );
       case 'Monthly Sales':
@@ -206,58 +239,89 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
         final months = byMonth.keys.toList()..sort();
         if (months.isEmpty) return _empty('No delivered sales yet.');
-        return Column(children: [
-          for (final m in months)
-            _card(Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(m,
-                    style: const TextStyle(
+        return Column(
+          children: [
+            for (final m in months)
+              _card(
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      m,
+                      style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: AppColors.cardText)),
-                Text(money(byMonth[m]!, cur),
-                    style: const TextStyle(color: AppColors.cardText)),
-              ],
-            )),
-        ]);
+                        color: AppColors.cardText,
+                      ),
+                    ),
+                    Text(
+                      money(byMonth[m]!, cur),
+                      style: const TextStyle(color: AppColors.cardText),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
       case 'Delivered vs Returned':
         final total = st.delivered + st.returned;
         final dPct = total == 0 ? 0.0 : st.delivered / total;
-        return Column(children: [
-          _card(Column(children: [
-            MoneyRow('Delivered', st.delivered.toDouble()),
-            MoneyRow('Returned', st.returned.toDouble()),
-            _kv('Return rate', '${((1 - dPct) * 100).toStringAsFixed(1)}%'),
-          ])),
-          _card(SizedBox(
-            height: 180,
-            child: PieChart(PieChartData(
-              sectionsSpace: 2,
-              centerSpaceRadius: 40,
-              sections: [
-                PieChartSectionData(
-                    value: st.delivered.toDouble(),
-                    color: AppColors.success,
-                    title: 'Delivered\n${st.delivered}',
-                    titleStyle: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w700)),
-                PieChartSectionData(
-                    value: st.returned.toDouble(),
-                    color: AppColors.danger,
-                    title: 'Returned\n${st.returned}',
-                    titleStyle: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w700)),
-                if (st.inTransit > 0)
-                  PieChartSectionData(
-                      value: st.inTransit.toDouble(),
-                      color: AppColors.primary,
-                      title: 'In Transit\n${st.inTransit}',
-                      titleStyle: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w700)),
-              ],
-            )),
-          )),
-        ]);
+        return Column(
+          children: [
+            _card(
+              Column(
+                children: [
+                  MoneyRow('Delivered', st.delivered.toDouble()),
+                  MoneyRow('Returned', st.returned.toDouble()),
+                  _kv(
+                    'Return rate',
+                    '${((1 - dPct) * 100).toStringAsFixed(1)}%',
+                  ),
+                ],
+              ),
+            ),
+            _card(
+              SizedBox(
+                height: 180,
+                child: PieChart(
+                  PieChartData(
+                    sectionsSpace: 2,
+                    centerSpaceRadius: 40,
+                    sections: [
+                      PieChartSectionData(
+                        value: st.delivered.toDouble(),
+                        color: AppColors.success,
+                        title: 'Delivered\n${st.delivered}',
+                        titleStyle: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      PieChartSectionData(
+                        value: st.returned.toDouble(),
+                        color: AppColors.danger,
+                        title: 'Returned\n${st.returned}',
+                        titleStyle: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (st.inTransit > 0)
+                        PieChartSectionData(
+                          value: st.inTransit.toDouble(),
+                          color: AppColors.primary,
+                          title: 'In Transit\n${st.inTransit}',
+                          titleStyle: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
       case 'Product-wise Profit':
         final byProduct = <String, double>{};
         for (final o in store.filteredOrders) {
@@ -267,54 +331,73 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
         if (byProduct.isEmpty) return _empty('No profit data yet.');
         return Column(
-            children: byProduct.entries
-                .map((e) => _card(Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(e.key,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.cardText)),
-                        Text(money(e.value, cur),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: e.value >= 0
-                                    ? AppColors.success
-                                    : AppColors.danger)),
-                      ],
-                    )))
-                .toList());
+          children: byProduct.entries
+              .map(
+                (e) => _card(
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        e.key,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.cardText,
+                        ),
+                      ),
+                      Text(
+                        money(e.value, cur),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: e.value >= 0
+                              ? AppColors.success
+                              : AppColors.danger,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+        );
       case 'Courier Performance':
         final bd = store.courierBreakdown();
         if (bd.isEmpty) return _empty('No parcels in this period.');
         return Column(
-            children: bd.entries
-                .map((e) => _card(Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(e.key,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.cardText)),
-                        const SizedBox(height: 6),
-                        Text(
-                            'Total ${e.value['total']} • Delivered ${e.value['delivered']} • Returned ${e.value['returned']}',
-                            style: const TextStyle(
-                                color: AppColors.cardMuted)),
-                        const SizedBox(height: 6),
-                        LinearProgressIndicator(
-                          value: (e.value['total'] ?? 0) == 0
-                              ? 0
-                              : (e.value['delivered'] ?? 0) /
-                                  (e.value['total'] ?? 1),
-                          color: AppColors.primary,
-                          backgroundColor: const Color(0xFFE8EEF7),
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(8),
+          children: bd.entries
+              .map(
+                (e) => _card(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        e.key,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.cardText,
                         ),
-                      ],
-                    )))
-                .toList());
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Total ${e.value['total']} • Delivered ${e.value['delivered']} • Returned ${e.value['returned']}',
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: (e.value['total'] ?? 0) == 0
+                            ? 0
+                            : (e.value['delivered'] ?? 0) /
+                                  (e.value['total'] ?? 1),
+                        color: AppColors.primary,
+                        backgroundColor: const Color(0xFFE8EEF7),
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+        );
       case 'Outstanding Payments':
         final rows = couriers
             .map((c) => store.auditFor(c))
@@ -322,30 +405,43 @@ class _ReportsScreenState extends State<ReportsScreen> {
             .toList();
         if (rows.isEmpty) return _empty('No courier data yet.');
         return Column(
-            children: rows
-                .map((a) => _card(Column(children: [
+          children: rows
+              .map(
+                (a) => _card(
+                  Column(
+                    children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(a.courier,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.cardText)),
-                          Text(money(a.outstanding, cur),
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  color: a.outstanding > 0
-                                      ? AppColors.danger
-                                      : AppColors.success)),
+                          Text(
+                            a.courier,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.cardText,
+                            ),
+                          ),
+                          Text(
+                            money(a.outstanding, cur),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: a.outstanding > 0
+                                  ? AppColors.danger
+                                  : AppColors.success,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
                       Text(
-                          'Expected Net ${money(a.expectedNet, cur)} • Received ${money(a.received, cur)}',
-                          style: const TextStyle(
-                              color: AppColors.cardMuted)),
-                    ])))
-                .toList());
+                        'Expected Net ${money(a.expectedNet, cur)} • Received ${money(a.received, cur)}',
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+        );
       case 'COD Reconciliation':
         final rows = couriers
             .map((c) => store.auditFor(c))
@@ -353,74 +449,111 @@ class _ReportsScreenState extends State<ReportsScreen> {
             .toList();
         if (rows.isEmpty) return _empty('No courier data yet.');
         return Column(
-            children: rows
-                .map((a) => _card(Column(children: [
-                      Text(a.courier,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.cardText)),
+          children: rows
+              .map(
+                (a) => _card(
+                  Column(
+                    children: [
+                      Text(
+                        a.courier,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.cardText,
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       MoneyRow('Expected COD', a.expectedCod),
                       MoneyRow('Delivery charges', -a.deliveryCharges),
                       MoneyRow('Other deductions', -a.otherDeductions),
                       MoneyRow('Expected Net', a.expectedNet, bold: true),
                       MoneyRow('Received', a.received),
-                      MoneyRow('Outstanding', a.outstanding,
-                          bold: true,
-                          valueColor: a.outstanding > 0
-                              ? AppColors.danger
-                              : AppColors.success),
-                    ])))
-                .toList());
+                      MoneyRow(
+                        'Outstanding',
+                        a.outstanding,
+                        bold: true,
+                        valueColor: a.outstanding > 0
+                            ? AppColors.danger
+                            : AppColors.success,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+        );
       case 'Business P&L':
-        return _card(Column(children: [
-          MoneyRow('Total sales (delivered COD)', st.totalCod),
-          MoneyRow('Product cost', -st.productCost),
-          MoneyRow('Courier charges', -st.courierCharges),
-          MoneyRow('Return charges', -st.returnCharges),
-          MoneyRow('Tax', -st.tax),
-          MoneyRow('Ad expenses', -st.adExpenses),
-          const Divider(),
-          MoneyRow('Gross profit', st.grossProfit, bold: true),
-          MoneyRow('Net profit', st.netProfit,
-              bold: true,
-              valueColor: st.netProfit >= 0
-                  ? AppColors.success
-                  : AppColors.danger),
-        ]));
+        return _card(
+          Column(
+            children: [
+              MoneyRow('Total sales (delivered COD)', st.totalCod),
+              MoneyRow('Product cost', -st.productCost),
+              MoneyRow('Courier charges', -st.courierCharges),
+              MoneyRow('Return charges', -st.returnCharges),
+              MoneyRow('Tax', -st.tax),
+              MoneyRow('Ad expenses', -st.adExpenses),
+              const Divider(),
+              MoneyRow('Gross profit', st.grossProfit, bold: true),
+              MoneyRow(
+                'Net profit',
+                st.netProfit,
+                bold: true,
+                valueColor: st.netProfit >= 0
+                    ? AppColors.success
+                    : AppColors.danger,
+              ),
+            ],
+          ),
+        );
       case 'Ad Performance':
-        final spend = store.filteredExpenses
-            .fold<double>(0, (a, e) => a + e.amount);
+        final spend = store.filteredExpenses.fold<double>(
+          0,
+          (a, e) => a + e.amount,
+        );
         final sales = st.totalCod;
         final byType = <String, double>{};
         for (final e in store.filteredExpenses) {
           byType[e.type] = (byType[e.type] ?? 0) + e.amount;
         }
-        return Column(children: [
-          _card(Column(children: [
-            MoneyRow('Total ad spend', spend),
-            MoneyRow('Total sales', sales),
-            _kv('ROAS', '${store.roas.toStringAsFixed(2)}x'),
-            MoneyRow('Cost per order',
-                store.orders.isEmpty ? 0 : spend / store.orders.length),
-            MoneyRow('Cost per delivered order',
-                st.delivered == 0 ? 0 : spend / st.delivered),
-          ])),
-          if (byType.isEmpty)
-            _empty('No ad expenses recorded in this period.')
-          else
-            for (final e in byType.entries)
-              _card(Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return Column(
+          children: [
+            _card(
+              Column(
                 children: [
-                  Text(e.key,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.cardText)),
-                  Text(money(e.value, cur)),
+                  MoneyRow('Total ad spend', spend),
+                  MoneyRow('Total sales', sales),
+                  _kv('ROAS', '${store.roas.toStringAsFixed(2)}x'),
+                  MoneyRow(
+                    'Cost per order',
+                    store.orders.isEmpty ? 0 : spend / store.orders.length,
+                  ),
+                  MoneyRow(
+                    'Cost per delivered order',
+                    st.delivered == 0 ? 0 : spend / st.delivered,
+                  ),
                 ],
-              )),
-        ]);
+              ),
+            ),
+            if (byType.isEmpty)
+              _empty('No ad expenses recorded in this period.')
+            else
+              for (final e in byType.entries)
+                _card(
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        e.key,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.cardText,
+                        ),
+                      ),
+                      Text(money(e.value, cur)),
+                    ],
+                  ),
+                ),
+          ],
+        );
       case 'Courier Charges Analysis':
         final byCourier = <String, double>{};
         final byCourierRet = <String, double>{};
@@ -430,39 +563,49 @@ class _ReportsScreenState extends State<ReportsScreen> {
               (byCourier[p.courier] ?? 0) + p.deliveryCharges;
           byCourierRet[p.courier] =
               (byCourierRet[p.courier] ?? 0) + p.returnCharges;
-          byCourierTax[p.courier] =
-              (byCourierTax[p.courier] ?? 0) + p.tax;
+          byCourierTax[p.courier] = (byCourierTax[p.courier] ?? 0) + p.tax;
         }
         if (byCourier.isEmpty) return _empty('No parcels in this period.');
         return Column(
-            children: byCourier.keys
-                .map((c) => _card(Column(children: [
-                      Text(c,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.cardText)),
+          children: byCourier.keys
+              .map(
+                (c) => _card(
+                  Column(
+                    children: [
+                      Text(
+                        c,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.cardText,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       MoneyRow('Delivery charges', byCourier[c] ?? 0),
                       MoneyRow('Return charges', byCourierRet[c] ?? 0),
                       MoneyRow('Tax', byCourierTax[c] ?? 0),
                       MoneyRow(
-                          'Total charges',
-                          (byCourier[c] ?? 0) +
-                              (byCourierRet[c] ?? 0) +
-                              (byCourierTax[c] ?? 0),
-                          bold: true),
-                    ])))
-                .toList());
+                        'Total charges',
+                        (byCourier[c] ?? 0) +
+                            (byCourierRet[c] ?? 0) +
+                            (byCourierTax[c] ?? 0),
+                        bold: true,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+        );
       default:
         return _empty('Select a report.');
     }
   }
 
   Widget _empty(String msg) => EmptyState(
-        icon: Icons.assessment,
-        title: 'Nothing to show',
-        message: msg,
-      );
+    icon: Icons.assessment,
+    title: 'Nothing to show',
+    message: msg,
+  );
 
   String _reportCsv(AppStore store, String name) {
     final st = store.stats;
@@ -484,8 +627,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       case 'COD Reconciliation':
         final rows = <List<String>>[
           [
-            'Courier', 'Expected COD', 'Delivery Charges',
-            'Other Deductions', 'Expected Net', 'Received', 'Outstanding'
+            'Courier',
+            'Expected COD',
+            'Delivery Charges',
+            'Other Deductions',
+            'Expected Net',
+            'Received',
+            'Outstanding',
           ],
           ...couriers.map((c) {
             final a = store.auditFor(c);
@@ -504,12 +652,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
       case 'Courier Performance':
         final rows = <List<String>>[
           ['Courier', 'Total', 'Delivered', 'Returned'],
-          ...store.courierBreakdown().entries.map((e) => [
-                e.key,
-                '${e.value['total']}',
-                '${e.value['delivered']}',
-                '${e.value['returned']}',
-              ]),
+          ...store.courierBreakdown().entries.map(
+            (e) => [
+              e.key,
+              '${e.value['total']}',
+              '${e.value['delivered']}',
+              '${e.value['returned']}',
+            ],
+          ),
         ];
         return toCsv(rows);
       case 'Product-wise Profit':
@@ -521,8 +671,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         }
         return toCsv([
           ['Product', 'Profit ($cur)'],
-          ...byProduct.entries
-              .map((e) => [e.key, e.value.toStringAsFixed(0)]),
+          ...byProduct.entries.map((e) => [e.key, e.value.toStringAsFixed(0)]),
         ]);
       case 'Daily Sales':
         final byDay = <String, double>{};
@@ -560,10 +709,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
       case 'Ad Performance':
         return toCsv([
           ['Metric', 'Value'],
-          ['Total ad spend', store.filteredExpenses.fold<double>(0, (a, e) => a + e.amount).toStringAsFixed(0)],
+          [
+            'Total ad spend',
+            store.filteredExpenses
+                .fold<double>(0, (a, e) => a + e.amount)
+                .toStringAsFixed(0),
+          ],
           ['Total sales', st.totalCod.toStringAsFixed(0)],
           ['ROAS', store.roas.toStringAsFixed(2)],
-          ['Cost per delivered order', st.delivered == 0 ? '0' : (store.filteredExpenses.fold<double>(0, (a, e) => a + e.amount) / st.delivered).toStringAsFixed(0)],
+          [
+            'Cost per delivered order',
+            st.delivered == 0
+                ? '0'
+                : (store.filteredExpenses.fold<double>(
+                            0,
+                            (a, e) => a + e.amount,
+                          ) /
+                          st.delivered)
+                      .toStringAsFixed(0),
+          ],
         ]);
       case 'Courier Charges Analysis':
         final byCourier = <String, double>{};
@@ -574,20 +738,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
               (byCourier[p.courier] ?? 0) + p.deliveryCharges;
           byCourierRet[p.courier] =
               (byCourierRet[p.courier] ?? 0) + p.returnCharges;
-          byCourierTax[p.courier] =
-              (byCourierTax[p.courier] ?? 0) + p.tax;
+          byCourierTax[p.courier] = (byCourierTax[p.courier] ?? 0) + p.tax;
         }
         return toCsv([
           ['Courier', 'Delivery Charges', 'Return Charges', 'Tax'],
-          ...byCourier.keys.map((c) => [
-                c,
-                (byCourier[c] ?? 0).toStringAsFixed(0),
-                (byCourierRet[c] ?? 0).toStringAsFixed(0),
-                (byCourierTax[c] ?? 0).toStringAsFixed(0),
-              ]),
+          ...byCourier.keys.map(
+            (c) => [
+              c,
+              (byCourier[c] ?? 0).toStringAsFixed(0),
+              (byCourierRet[c] ?? 0).toStringAsFixed(0),
+              (byCourierTax[c] ?? 0).toStringAsFixed(0),
+            ],
+          ),
         ]);
       default:
-        return toCsv([['Report', name]]);
+        return toCsv([
+          ['Report', name],
+        ]);
     }
   }
 }

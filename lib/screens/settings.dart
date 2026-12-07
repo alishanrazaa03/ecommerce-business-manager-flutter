@@ -1,6 +1,7 @@
 // Settings: business info, currency, default packing cost, per-courier
 // rates, notification preferences, theme toggle, data export / clear.
 import 'package:material_ui/material_ui.dart';
+
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -24,6 +25,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _currency = 'PKR';
   String _rateCourier = 'TCS';
   final _rateControllers = <String, TextEditingController>{};
+  final _currentPassword = TextEditingController();
+  final _newPassword = TextEditingController();
 
   static const _rateFields = [
     ('withinCityDelivery', 'Within-City Delivery (PKR)'),
@@ -47,15 +50,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _email = TextEditingController(text: s.email);
     _phone = TextEditingController(text: s.phone);
     _city = TextEditingController(text: s.city);
-    _packing =
-        TextEditingController(text: s.defaultPackingCost.toStringAsFixed(0));
+    _packing = TextEditingController(
+      text: s.defaultPackingCost.toStringAsFixed(0),
+    );
     _currency = s.currency;
     _loadRateControllers();
   }
 
   void _loadRateControllers() {
-    final rate = widget.store.settings.courierRates[_rateCourier] ??
-        CourierRate();
+    final rate =
+        widget.store.settings.courierRates[_rateCourier] ?? CourierRate();
     final values = {
       'withinCityDelivery': rate.withinCityDelivery,
       'withinCityReturn': rate.withinCityReturn,
@@ -71,15 +75,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     for (final (key, _) in _rateFields) {
       _rateControllers[key]?.dispose();
       _rateControllers[key] = TextEditingController(
-          text: (values[key] ?? 0).toStringAsFixed(0));
+        text: (values[key] ?? 0).toStringAsFixed(0),
+      );
     }
   }
 
   @override
   void dispose() {
     for (final c in [
-      _business, _owner, _email, _phone, _city, _packing,
-      ..._rateControllers.values
+      _business,
+      _owner,
+      _email,
+      _phone,
+      _city,
+      _packing,
+      _currentPassword,
+      _newPassword,
+      ..._rateControllers.values,
     ]) {
       c.dispose();
     }
@@ -101,7 +113,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _saveRates() async {
-    double v(String k) => double.tryParse(_rateControllers[k]?.text ?? '0') ?? 0;
+    double v(String k) =>
+        double.tryParse(_rateControllers[k]?.text ?? '0') ?? 0;
     widget.store.settings.courierRates[_rateCourier] = CourierRate(
       withinCityDelivery: v('withinCityDelivery'),
       withinCityReturn: v('withinCityReturn'),
@@ -117,6 +130,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await widget.store.saveSettings(widget.store.settings);
     if (!mounted) return;
     showSnack(context, '$_rateCourier rates saved');
+  }
+
+  Future<void> _changePassword() async {
+    final error = await widget.store.changePassword(
+      currentPassword: _currentPassword.text,
+      newPassword: _newPassword.text,
+    );
+    if (!mounted) return;
+    if (error != null) {
+      showSnack(context, error, error: true);
+      return;
+    }
+    _currentPassword.clear();
+    _newPassword.clear();
+    showSnack(context, 'Password changed');
   }
 
   @override
@@ -146,37 +174,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    AppTextField(
-                        controller: _business, label: 'Business Name'),
+                    AppTextField(controller: _business, label: 'Business Name'),
                     AppTextField(controller: _owner, label: 'Owner Name'),
                     AppTextField(
-                        controller: _email,
-                        label: 'Email',
-                        keyboardType: TextInputType.emailAddress),
+                      controller: _email,
+                      label: 'Email',
+                      keyboardType: TextInputType.emailAddress,
+                    ),
                     AppTextField(
-                        controller: _phone,
-                        label: 'Phone',
-                        keyboardType: TextInputType.phone),
+                      controller: _phone,
+                      label: 'Phone',
+                      keyboardType: TextInputType.phone,
+                    ),
                     AppTextField(controller: _city, label: 'City'),
                     DropdownButtonFormField<String>(
                       initialValue: _currency,
-                      decoration:
-                          const InputDecoration(labelText: 'Currency'),
+                      decoration: const InputDecoration(labelText: 'Currency'),
                       items: const ['PKR', 'USD', 'AED', 'GBP', 'INR']
-                          .map((c) => DropdownMenuItem(
-                              value: c, child: Text(c)))
+                          .map(
+                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          )
                           .toList(),
-                      onChanged: (v) =>
-                          setState(() => _currency = v ?? 'PKR'),
+                      onChanged: (v) => setState(() => _currency = v ?? 'PKR'),
                     ),
                     const SizedBox(height: 12),
                     AppTextField(
-                        controller: _packing,
-                        label: 'Default Packing Cost (PKR)',
-                        keyboardType: TextInputType.number),
+                      controller: _packing,
+                      label: 'Default Packing Cost (PKR)',
+                      keyboardType: TextInputType.number,
+                    ),
                     ElevatedButton(
-                        onPressed: _saveBusiness,
-                        child: const Text('Save Business Settings')),
+                      onPressed: _saveBusiness,
+                      child: const Text('Save Business Settings'),
+                    ),
                   ],
                 ),
               ),
@@ -189,11 +219,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     DropdownButtonFormField<String>(
                       initialValue: _rateCourier,
-                      decoration:
-                          const InputDecoration(labelText: 'Courier'),
+                      decoration: const InputDecoration(labelText: 'Courier'),
                       items: couriers
-                          .map((c) =>
-                              DropdownMenuItem(value: c, child: Text(c)))
+                          .map(
+                            (c) => DropdownMenuItem(value: c, child: Text(c)),
+                          )
                           .toList(),
                       onChanged: (v) {
                         if (v == null) return;
@@ -206,17 +236,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 12),
                     for (final (key, label) in _rateFields)
                       AppTextField(
-                          controller: _rateControllers[key]!,
-                          label: label,
-                          keyboardType: TextInputType.number),
+                        controller: _rateControllers[key]!,
+                        label: label,
+                        keyboardType: TextInputType.number,
+                      ),
                     ElevatedButton(
-                        onPressed: _saveRates,
-                        child: const Text('Save Courier Rates')),
+                      onPressed: _saveRates,
+                      child: const Text('Save Courier Rates'),
+                    ),
                     const SizedBox(height: 8),
                     const Text(
-                        'Rates are used for estimates only. Actual charges from courier statements are stored separately on each parcel.',
-                        style: TextStyle(
-                            color: AppColors.cardMuted, fontSize: 12)),
+                      'Rates are used for estimates only. Actual charges from courier statements are stored separately on each parcel.',
+                      style: TextStyle(
+                        color: AppColors.cardMuted,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -224,10 +259,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SectionTitle('Appearance'),
             Card(
               child: SwitchListTile(
-                title: const Text('Dark mode',
-                    style: TextStyle(color: AppColors.cardText)),
-                subtitle: const Text('Dark navy theme (like the mockup)',
-                    style: TextStyle(color: AppColors.cardMuted)),
+                title: const Text(
+                  'Dark mode',
+                  style: TextStyle(color: AppColors.cardText),
+                ),
+                subtitle: const Text(
+                  'Dark navy theme (like the mockup)',
+                  style: TextStyle(color: AppColors.cardMuted),
+                ),
                 value: s.darkMode,
                 onChanged: (v) async {
                   s.darkMode = v;
@@ -239,17 +278,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Card(
               child: Column(
                 children: notifLabels.entries
-                    .map((e) => SwitchListTile(
-                          title: Text(e.value,
-                              style: const TextStyle(
-                                  color: AppColors.cardText)),
-                          value: s.notifications[e.key] ?? true,
-                          onChanged: (v) async {
-                            s.notifications[e.key] = v;
-                            await store.saveSettings(s);
-                          },
-                        ))
+                    .map(
+                      (e) => SwitchListTile(
+                        title: Text(
+                          e.value,
+                          style: const TextStyle(color: AppColors.cardText),
+                        ),
+                        value: s.notifications[e.key] ?? true,
+                        onChanged: (v) async {
+                          s.notifications[e.key] = v;
+                          await store.saveSettings(s);
+                        },
+                      ),
+                    )
                     .toList(),
+              ),
+            ),
+            const SectionTitle('Account'),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      store.currentUserName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.cardText,
+                      ),
+                    ),
+                    Text(
+                      store.currentUserEmail,
+                      style: const TextStyle(color: AppColors.cardMuted),
+                    ),
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      controller: _currentPassword,
+                      label: 'Current Password',
+                      obscure: true,
+                    ),
+                    AppTextField(
+                      controller: _newPassword,
+                      label: 'New Password',
+                      obscure: true,
+                    ),
+                    ElevatedButton(
+                      onPressed: _changePassword,
+                      child: const Text('Change Password'),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SectionTitle('Data Management'),
@@ -262,10 +341,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ElevatedButton.icon(
                       onPressed: () async {
                         final ok = await saveTextFile(
-                            'ecom-audit-backup.json', store.exportAllJson());
+                          'ecom-audit-backup.json',
+                          store.exportAllJson(),
+                        );
                         if (context.mounted) {
-                          showSnack(context,
-                              ok ? 'Backup saved' : 'Export cancelled');
+                          showSnack(
+                            context,
+                            ok ? 'Backup saved' : 'Export cancelled',
+                          );
                         }
                       },
                       icon: const Icon(Icons.backup),
@@ -275,10 +358,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     OutlinedButton.icon(
                       onPressed: () async {
                         final ok = await saveTextFile(
-                            'parcels.csv', store.parcelsCsv());
+                          'parcels.csv',
+                          store.parcelsCsv(),
+                        );
                         if (context.mounted) {
-                          showSnack(context,
-                              ok ? 'Parcels CSV saved' : 'Export cancelled');
+                          showSnack(
+                            context,
+                            ok ? 'Parcels CSV saved' : 'Export cancelled',
+                          );
                         }
                       },
                       icon: const Icon(Icons.download),
@@ -288,10 +375,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     OutlinedButton.icon(
                       onPressed: () async {
                         final ok = await saveTextFile(
-                            'orders.csv', store.ordersCsv());
+                          'orders.csv',
+                          store.ordersCsv(),
+                        );
                         if (context.mounted) {
-                          showSnack(context,
-                              ok ? 'Orders CSV saved' : 'Export cancelled');
+                          showSnack(
+                            context,
+                            ok ? 'Orders CSV saved' : 'Export cancelled',
+                          );
                         }
                       },
                       icon: const Icon(Icons.download),
@@ -301,9 +392,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     OutlinedButton(
                       onPressed: () async {
                         final ok = await confirmDialog(
-                            context,
-                            'Clear all data',
-                            'Delete ALL orders, parcels, products, payments and expenses? This cannot be undone.');
+                          context,
+                          'Clear all data',
+                          'Delete ALL orders, parcels, products, payments and expenses? This cannot be undone.',
+                        );
                         if (!ok) return;
                         await store.clearAllData();
                         if (context.mounted) {
@@ -311,8 +403,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         }
                       },
                       style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.danger,
-                          side: const BorderSide(color: AppColors.danger)),
+                        foregroundColor: AppColors.danger,
+                        side: const BorderSide(color: AppColors.danger),
+                      ),
                       child: const Text('Clear All Data'),
                     ),
                   ],
@@ -321,11 +414,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             Center(
-              child: Text('Ecom Audit v1.0.0 • Free & offline-first',
-                  style: TextStyle(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white60
-                          : AppColors.cardMuted)),
+              child: Text(
+                'Ecom Audit v1.1.0 • Free & offline-first',
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white60
+                      : AppColors.cardMuted,
+                ),
+              ),
             ),
             const SizedBox(height: 24),
           ],

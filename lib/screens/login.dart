@@ -1,10 +1,7 @@
-// Login screen — mockup screen 2: dark navy, Ecom Audit logo,
-// "Welcome Back", email + password, Login button, OR divider,
-// "Continue with Google", "Sign Up" link.
-//
-// Demo login only: there is no backend auth and no network call.
-// Any email + password continues; first-run setup follows after login.
+// Local account login/signup. The account and hashed password stay on this
+// device; there is no cloud account or password-reset email in this version.
 import 'package:material_ui/material_ui.dart';
+
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -12,8 +9,11 @@ import '../widgets.dart';
 class LoginScreen extends StatefulWidget {
   final AppStore store;
   final VoidCallback onAuthenticated;
-  const LoginScreen(
-      {super.key, required this.store, required this.onAuthenticated});
+  const LoginScreen({
+    super.key,
+    required this.store,
+    required this.onAuthenticated,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -21,36 +21,64 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
   late final TextEditingController _email;
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   bool _obscure = true;
+  bool _signUp = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _email = TextEditingController(text: widget.store.settings.email);
+    _signUp = !widget.store.hasAccount;
+    _email = TextEditingController(text: widget.store.currentUserEmail);
+    _name.text = widget.store.currentUserName;
   }
 
   @override
   void dispose() {
+    _name.dispose();
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     super.dispose();
   }
 
-  Future<void> _continue() async {
-    final email = _email.text.trim();
-    if (email.isNotEmpty && email != widget.store.settings.email) {
-      final s = widget.store.settings;
-      s.email = email;
-      await widget.store.saveSettings(s);
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = _signUp
+        ? await widget.store.registerAccount(
+            name: _name.text,
+            email: _email.text,
+            password: _password.text,
+          )
+        : await widget.store.loginAccount(
+            email: _email.text,
+            password: _password.text,
+          );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
     }
     widget.onAuthenticated();
   }
 
-  void _login() {
-    if (!_formKey.currentState!.validate()) return;
-    _continue();
+  InputDecoration _decoration(String hint, IconData icon, {Widget? suffix}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Colors.white54),
+      prefixIcon: Icon(icon, color: Colors.white70),
+      suffixIcon: suffix,
+    );
   }
 
   @override
@@ -68,39 +96,61 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 32),
                 const Center(child: EcomAuditLogo(size: 92)),
                 const SizedBox(height: 14),
-                const Text('Ecom Audit',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white)),
+                const Text(
+                  'Ecom Audit',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
                 const SizedBox(height: 28),
-                const Text('Welcome Back',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white)),
+                Text(
+                  _signUp ? 'Create Account' : 'Welcome Back',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                const Text('Sign in to continue',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70)),
+                Text(
+                  _signUp
+                      ? 'Create your account on this device'
+                      : 'Sign in to continue',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
                 const SizedBox(height: 28),
+                if (_signUp) ...[
+                  TextFormField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: _decoration('Full Name', Icons.person_outline),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Name is required'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    hintText: 'Email Address',
-                    hintStyle: TextStyle(color: Colors.white54),
-                    prefixIcon: Icon(Icons.person_outline,
-                        color: Colors.white70),
+                  decoration: _decoration(
+                    'Email Address',
+                    Icons.alternate_email,
                   ),
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) {
                       return 'Email address is required';
                     }
-                    if (!v.contains('@')) return 'Enter a valid email';
+                    if (!v.contains('@') || !v.contains('.')) {
+                      return 'Enter a valid email';
+                    }
                     return null;
                   },
                 ),
@@ -109,93 +159,129 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _password,
                   obscureText: _obscure,
                   style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    hintText: 'Password',
-                    hintStyle: const TextStyle(color: Colors.white54),
-                    prefixIcon: const Icon(Icons.lock_outline,
-                        color: Colors.white70),
-                    suffixIcon: IconButton(
+                  decoration: _decoration(
+                    'Password',
+                    Icons.lock_outline,
+                    suffix: IconButton(
                       icon: Icon(
-                          _obscure
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          color: Colors.white70),
+                        _obscure
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: Colors.white70,
+                      ),
                       onPressed: () => setState(() => _obscure = !_obscure),
                     ),
                   ),
-                  validator: (v) => (v == null || v.isEmpty)
-                      ? 'Password is required'
-                      : null,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return 'Password is required';
+                    if (_signUp && v.length < 6) {
+                      return 'Password must be at least 6 characters';
+                    }
+                    return null;
+                  },
                 ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => showSnack(context,
-                        'Demo login — no password needed. Just tap Login to continue.'),
-                    child: const Text('Forgot Password?',
-                        style: TextStyle(color: Colors.white70)),
+                if (_signUp) ...[
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _confirmPassword,
+                    obscureText: _obscure,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: _decoration(
+                      'Confirm Password',
+                      Icons.lock_outline,
+                    ),
+                    validator: (v) =>
+                        v != _password.text ? 'Passwords do not match' : null,
                   ),
-                ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.danger.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+                if (!_signUp)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Forgot Password'),
+                          content: const Text(
+                            'This account is stored only on this device, so there is no email password reset. Keep your password safe.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      child: const Text(
+                        'Forgot Password?',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 ElevatedButton(
-                    onPressed: _login, child: const Text('Login')),
-                const SizedBox(height: 20),
-                const Row(
-                  children: [
-                    Expanded(child: Divider(color: Colors.white24)),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('OR',
-                          style: TextStyle(color: Colors.white70)),
-                    ),
-                    Expanded(child: Divider(color: Colors.white24)),
-                  ],
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(_signUp ? 'Sign Up' : 'Login'),
                 ),
-                const SizedBox(height: 20),
-                OutlinedButton(
-                  onPressed: _continue,
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.white24),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 22,
-                        height: 22,
-                        decoration: const BoxDecoration(
-                            color: Colors.white, shape: BoxShape.circle),
-                        alignment: Alignment.center,
-                        child: const Text('G',
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF4285F4))),
-                      ),
-                      const SizedBox(width: 10),
-                      const Text('Continue with Google',
-                          style: TextStyle(color: Colors.white)),
-                    ],
-                  ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Your account and business data stay on this device.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 18),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text("Don't have an account? ",
-                        style: TextStyle(color: Colors.white70)),
+                    Text(
+                      _signUp
+                          ? 'Already have an account? '
+                          : "Don't have an account? ",
+                      style: const TextStyle(color: Colors.white70),
+                    ),
                     TextButton(
-                      onPressed: _continue,
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _signUp = !_signUp;
+                              _error = null;
+                            }),
                       style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                      child: const Text('Sign Up',
-                          style: TextStyle(
-                              color: AppColors.primaryLight,
-                              fontWeight: FontWeight.w700)),
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        _signUp ? 'Login' : 'Sign Up',
+                        style: const TextStyle(
+                          color: AppColors.primaryLight,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ),

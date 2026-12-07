@@ -1,6 +1,7 @@
 // Profit: calculator (mockup style), per-order profit list, per-product
 // and per-courier summaries, and ad-expense entry.
 import 'package:material_ui/material_ui.dart';
+
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -38,8 +39,13 @@ class _ProfitScreenState extends State<ProfitScreen>
   void dispose() {
     _tabs.dispose();
     for (final c in [
-      _productCost, _courierCharges, _returnCharges, _adExpenses,
-      _otherExpenses, _tax, _sellingPrice
+      _productCost,
+      _courierCharges,
+      _returnCharges,
+      _adExpenses,
+      _otherExpenses,
+      _tax,
+      _sellingPrice,
     ]) {
       c.dispose();
     }
@@ -48,7 +54,8 @@ class _ProfitScreenState extends State<ProfitScreen>
 
   void _calculate() {
     final price = double.tryParse(_sellingPrice.text) ?? 0;
-    final cost = (double.tryParse(_productCost.text) ?? 0) +
+    final cost =
+        (double.tryParse(_productCost.text) ?? 0) +
         (double.tryParse(_courierCharges.text) ?? 0) +
         (double.tryParse(_returnCharges.text) ?? 0) +
         (double.tryParse(_adExpenses.text) ?? 0) +
@@ -66,17 +73,18 @@ class _ProfitScreenState extends State<ProfitScreen>
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
-        final orders = store.filteredOrders
-            .where((o) => o.status == 'delivered' || o.status == 'returned')
-            .toList()
-          ..sort((a, b) => b.bookingDate.compareTo(a.bookingDate));
-        final delivered =
-            orders.where((o) => o.status == 'delivered').toList();
+        final orders =
+            store.filteredOrders
+                .where((o) => o.status == 'delivered' || o.status == 'returned')
+                .toList()
+              ..sort((a, b) => b.bookingDate.compareTo(a.bookingDate));
+        final delivered = orders.where((o) => o.status == 'delivered').toList();
         final returned = orders.where((o) => o.status == 'returned').toList();
-        final totalProfit =
-            orders.fold<double>(0, (a, o) => a + o.profit);
-        final adSpend =
-            store.filteredExpenses.fold<double>(0, (a, e) => a + e.amount);
+        final totalProfit = orders.fold<double>(0, (a, o) => a + o.profit);
+        final adSpend = store.filteredExpenses.fold<double>(
+          0,
+          (a, e) => a + e.amount,
+        );
         return Column(
           children: [
             TabBar(
@@ -84,8 +92,8 @@ class _ProfitScreenState extends State<ProfitScreen>
               labelColor: AppColors.primary,
               unselectedLabelColor:
                   Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white70
-                      : AppColors.cardMuted,
+                  ? Colors.white70
+                  : AppColors.cardMuted,
               indicatorColor: AppColors.primary,
               tabs: const [
                 Tab(text: 'Calculator'),
@@ -98,8 +106,14 @@ class _ProfitScreenState extends State<ProfitScreen>
                 controller: _tabs,
                 children: [
                   _calculatorTab(store),
-                  _perOrderTab(store, orders, delivered, returned,
-                      totalProfit, adSpend),
+                  _perOrderTab(
+                    store,
+                    orders,
+                    delivered,
+                    returned,
+                    totalProfit,
+                    adSpend,
+                  ),
                   _summariesTab(store),
                 ],
               ),
@@ -120,43 +134,54 @@ class _ProfitScreenState extends State<ProfitScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Profit Calculator',
-                    style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.cardText)),
+                const Text(
+                  'Profit Calculator',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.cardText,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 AppTextField(
-                    controller: _sellingPrice,
-                    label: 'Selling Price / COD (PKR)',
-                    keyboardType: TextInputType.number),
+                  controller: _sellingPrice,
+                  label: 'Selling Price / COD (PKR)',
+                  keyboardType: TextInputType.number,
+                ),
                 AppTextField(
-                    controller: _productCost,
-                    label: 'Product Cost (PKR)',
-                    keyboardType: TextInputType.number),
+                  controller: _productCost,
+                  label: 'Product Cost (PKR)',
+                  keyboardType: TextInputType.number,
+                ),
                 AppTextField(
-                    controller: _courierCharges,
-                    label: 'Courier Charges (PKR)',
-                    keyboardType: TextInputType.number),
+                  controller: _courierCharges,
+                  label: 'Courier Charges (PKR)',
+                  keyboardType: TextInputType.number,
+                ),
                 AppTextField(
-                    controller: _returnCharges,
-                    label: 'Return Charges (PKR)',
-                    keyboardType: TextInputType.number),
+                  controller: _returnCharges,
+                  label: 'Return Charges (PKR)',
+                  keyboardType: TextInputType.number,
+                ),
                 AppTextField(
-                    controller: _adExpenses,
-                    label: 'Ad Expenses (PKR)',
-                    keyboardType: TextInputType.number),
+                  controller: _adExpenses,
+                  label: 'Ad Expenses (PKR)',
+                  keyboardType: TextInputType.number,
+                ),
                 AppTextField(
-                    controller: _tax,
-                    label: 'Tax (PKR)',
-                    keyboardType: TextInputType.number),
+                  controller: _tax,
+                  label: 'Tax (PKR)',
+                  keyboardType: TextInputType.number,
+                ),
                 AppTextField(
-                    controller: _otherExpenses,
-                    label: 'Other Expenses (PKR)',
-                    keyboardType: TextInputType.number),
+                  controller: _otherExpenses,
+                  label: 'Other Expenses (PKR)',
+                  keyboardType: TextInputType.number,
+                ),
                 ElevatedButton(
-                    onPressed: _calculate,
-                    child: const Text('Calculate Profit')),
+                  onPressed: _calculate,
+                  child: const Text('Calculate Profit'),
+                ),
                 if (_calcResult != null) ...[
                   const SizedBox(height: 16),
                   Container(
@@ -171,27 +196,32 @@ class _ProfitScreenState extends State<ProfitScreen>
                         const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.trending_up,
-                                color: AppColors.success),
+                            Icon(Icons.trending_up, color: AppColors.success),
                             SizedBox(width: 6),
-                            Text('Net Profit',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.cardText)),
+                            Text(
+                              'Net Profit',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.cardText,
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 4),
-                        Text(money(_calcResult!),
-                            style: TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                color: _calcResult! >= 0
-                                    ? AppColors.success
-                                    : AppColors.danger)),
                         Text(
-                            'Profit Margin: ${_calcMargin!.toStringAsFixed(1)}%',
-                            style: const TextStyle(
-                                color: AppColors.cardMuted)),
+                          money(_calcResult!),
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            color: _calcResult! >= 0
+                                ? AppColors.success
+                                : AppColors.danger,
+                          ),
+                        ),
+                        Text(
+                          'Profit Margin: ${_calcMargin!.toStringAsFixed(1)}%',
+                          style: const TextStyle(color: AppColors.cardMuted),
+                        ),
                       ],
                     ),
                   ),
@@ -211,9 +241,14 @@ class _ProfitScreenState extends State<ProfitScreen>
     );
   }
 
-  Widget _perOrderTab(AppStore store, List<Order> orders,
-      List<Order> delivered, List<Order> returned, double totalProfit,
-      double adSpend) {
+  Widget _perOrderTab(
+    AppStore store,
+    List<Order> orders,
+    List<Order> delivered,
+    List<Order> returned,
+    double totalProfit,
+    double adSpend,
+  ) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -221,16 +256,18 @@ class _ProfitScreenState extends State<ProfitScreen>
           children: [
             Expanded(
               child: StatCard(
-                  label: 'Delivered Orders',
-                  value: '${delivered.length}',
-                  icon: Icons.check_circle),
+                label: 'Delivered Orders',
+                value: '${delivered.length}',
+                icon: Icons.check_circle,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: StatCard(
-                  label: 'Returned Orders',
-                  value: '${returned.length}',
-                  icon: Icons.undo),
+                label: 'Returned Orders',
+                value: '${returned.length}',
+                icon: Icons.undo,
+              ),
             ),
           ],
         ),
@@ -240,20 +277,24 @@ class _ProfitScreenState extends State<ProfitScreen>
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                MoneyRow('Total profit (delivered + returned)',
-                    totalProfit,
-                    bold: true,
-                    valueColor: totalProfit >= 0
-                        ? AppColors.success
-                        : AppColors.danger),
+                MoneyRow(
+                  'Total profit (delivered + returned)',
+                  totalProfit,
+                  bold: true,
+                  valueColor: totalProfit >= 0
+                      ? AppColors.success
+                      : AppColors.danger,
+                ),
                 MoneyRow('Total ad spend', adSpend),
                 MoneyRow(
-                    'Ad cost per delivered order',
-                    delivered.isEmpty
-                        ? 0
-                        : adSpend / delivered.length),
-                MoneyRow('Net profit after ads', totalProfit - adSpend,
-                    bold: true),
+                  'Ad cost per delivered order',
+                  delivered.isEmpty ? 0 : adSpend / delivered.length,
+                ),
+                MoneyRow(
+                  'Net profit after ads',
+                  totalProfit - adSpend,
+                  bold: true,
+                ),
               ],
             ),
           ),
@@ -263,8 +304,7 @@ class _ProfitScreenState extends State<ProfitScreen>
           const EmptyState(
             icon: Icons.calculate,
             title: 'No delivered or returned orders yet',
-            message:
-                'Once orders are marked Delivered or Returned, their profit or loss will show up here.',
+            message: 'Once orders are marked Delivered or Returned, their profit or loss will show up here.',
           )
         else
           for (final o in orders)
@@ -272,28 +312,34 @@ class _ProfitScreenState extends State<ProfitScreen>
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 leading: Icon(
-                    o.status == 'delivered'
-                        ? Icons.trending_up
-                        : Icons.trending_down,
-                    color: o.status == 'delivered'
-                        ? AppColors.success
-                        : AppColors.danger),
-                title: Text('${o.orderId} — ${o.customerName}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.cardText)),
+                  o.status == 'delivered'
+                      ? Icons.trending_up
+                      : Icons.trending_down,
+                  color: o.status == 'delivered'
+                      ? AppColors.success
+                      : AppColors.danger,
+                ),
+                title: Text(
+                  '${o.orderId} — ${o.customerName}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.cardText,
+                  ),
+                ),
                 subtitle: Text(
-                    '${o.productName} × ${o.quantity} • COD ${money(o.codAmount)} • ${statusLabels[o.status]}',
-                    style: const TextStyle(color: AppColors.cardMuted)),
+                  '${o.productName} × ${o.quantity} • COD ${money(o.codAmount)} • ${statusLabels[o.status]}',
+                  style: const TextStyle(color: AppColors.cardMuted),
+                ),
                 trailing: Text(
                   o.status == 'delivered'
                       ? money(o.profit)
                       : 'LOSS ${money(o.returnedLoss)}',
                   style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: o.status == 'delivered'
-                          ? AppColors.success
-                          : AppColors.danger),
+                    fontWeight: FontWeight.w700,
+                    color: o.status == 'delivered'
+                        ? AppColors.success
+                        : AppColors.danger,
+                  ),
                 ),
               ),
             ),
@@ -317,7 +363,9 @@ class _ProfitScreenState extends State<ProfitScreen>
       byCourier[o.courier] = (byCourier[o.courier] ?? 0) + o.profit;
     }
     final showProduct = _summaryMode == 'Product-wise';
-    final entries = showProduct ? byProduct.entries.toList() : byCourier.entries.toList();
+    final entries = showProduct
+        ? byProduct.entries.toList()
+        : byCourier.entries.toList();
     entries.sort((a, b) => b.value.compareTo(a.value));
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -328,39 +376,41 @@ class _ProfitScreenState extends State<ProfitScreen>
             ButtonSegment(value: 'Courier-wise', label: Text('Courier-wise')),
           ],
           selected: {_summaryMode},
-          onSelectionChanged: (s) =>
-              setState(() => _summaryMode = s.first),
+          onSelectionChanged: (s) => setState(() => _summaryMode = s.first),
         ),
         const SizedBox(height: 12),
         if (entries.isEmpty)
           const EmptyState(
             icon: Icons.bar_chart,
             title: 'No profit data yet',
-            message:
-                'Add delivered or returned orders and the profit summary will appear here.',
+            message: 'Add delivered or returned orders and the profit summary will appear here.',
           )
         else
           for (final e in entries)
             Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                leading: const Icon(Icons.pie_chart,
-                    color: AppColors.primary),
-                title: Text(e.key,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.cardText)),
+                leading: const Icon(Icons.pie_chart, color: AppColors.primary),
+                title: Text(
+                  e.key,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.cardText,
+                  ),
+                ),
                 subtitle: showProduct
-                    ? Text('${byProductCount[e.key] ?? 0} order(s)',
-                        style:
-                            const TextStyle(color: AppColors.cardMuted))
+                    ? Text(
+                        '${byProductCount[e.key] ?? 0} order(s)',
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      )
                     : null,
-                trailing: Text(money(e.value),
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: e.value >= 0
-                            ? AppColors.success
-                            : AppColors.danger)),
+                trailing: Text(
+                  money(e.value),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: e.value >= 0 ? AppColors.success : AppColors.danger,
+                  ),
+                ),
               ),
             ),
       ],
@@ -398,48 +448,63 @@ class _AdExpenseFormState extends State<_AdExpenseForm> {
           DropdownButtonFormField<String>(
             initialValue: _type,
             decoration: const InputDecoration(labelText: 'Ad Platform'),
-            items: const ['Meta', 'Instagram', 'TikTok', 'Google', 'Influencer', 'Other']
-                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                .toList(),
+            items: const [
+              'Meta',
+              'Instagram',
+              'TikTok',
+              'Google',
+              'Influencer',
+              'Other',
+            ].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
             onChanged: (v) => setState(() => _type = v ?? 'Meta'),
           ),
           const SizedBox(height: 12),
           DateField(controller: _date, label: 'Date'),
           AppTextField(
-              controller: _amount,
-              label: 'Amount (PKR)',
-              keyboardType: TextInputType.number,
-              validator: (v) => numberValidator(v, 'Amount')),
+            controller: _amount,
+            label: 'Amount (PKR)',
+            keyboardType: TextInputType.number,
+            validator: (v) => numberValidator(v, 'Amount'),
+          ),
           ElevatedButton(
             onPressed: () async {
               if (!_formKey.currentState!.validate()) return;
-              await widget.store.saveExpense(Expense(
-                id: uid(),
-                date: _date.text,
-                type: _type,
-                amount: double.tryParse(_amount.text) ?? 0,
-              ));
+              await widget.store.saveExpense(
+                Expense(
+                  id: uid(),
+                  date: _date.text,
+                  type: _type,
+                  amount: double.tryParse(_amount.text) ?? 0,
+                ),
+              );
               _amount.clear();
               if (context.mounted) showSnack(context, 'Ad expense saved');
             },
             child: const Text('Save Ad Expense'),
           ),
           const SizedBox(height: 12),
-          ...widget.store.expenses.reversed.take(5).map((e) => ListTile(
-                dense: true,
-                leading: const Icon(Icons.campaign,
-                    color: AppColors.primary),
-                title: Text('${e.type} — ${money(e.amount)}',
-                    style: const TextStyle(color: AppColors.cardText)),
-                subtitle: Text(e.date,
-                    style: const TextStyle(color: AppColors.cardMuted)),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete, color: AppColors.danger),
-                  onPressed: () async {
-                    await widget.store.deleteExpense(e.id);
-                  },
+          ...widget.store.expenses.reversed
+              .take(5)
+              .map(
+                (e) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.campaign, color: AppColors.primary),
+                  title: Text(
+                    '${e.type} — ${money(e.amount)}',
+                    style: const TextStyle(color: AppColors.cardText),
+                  ),
+                  subtitle: Text(
+                    e.date,
+                    style: const TextStyle(color: AppColors.cardMuted),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete, color: AppColors.danger),
+                    onPressed: () async {
+                      await widget.store.deleteExpense(e.id);
+                    },
+                  ),
                 ),
-              )),
+              ),
         ],
       ),
     );

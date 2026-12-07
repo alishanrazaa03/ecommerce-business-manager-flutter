@@ -1,7 +1,10 @@
 // Ecom Audit — entry point, theme, splash + demo login, first-run setup
 // gate, and the home shell: bottom nav (Home, Orders, Reports, More)
 // matching the mockup, plus the profile menu (drawer + More screen).
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
 import 'screens/couriers.dart';
 import 'screens/dashboard.dart';
 import 'screens/login.dart';
@@ -37,6 +40,11 @@ class EcomAuditApp extends StatefulWidget {
 class _EcomAuditAppState extends State<EcomAuditApp> {
   _Stage _stage = _Stage.splash;
 
+  Future<void> _logout() async {
+    await widget.store.logout();
+    if (mounted) setState(() => _stage = _Stage.login);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -46,7 +54,8 @@ class _EcomAuditAppState extends State<EcomAuditApp> {
         switch (_stage) {
           case _Stage.splash:
             home = SplashScreen(
-                onGetStarted: () => setState(() => _stage = _Stage.login));
+              onGetStarted: () => setState(() => _stage = _Stage.login),
+            );
           case _Stage.login:
             home = LoginScreen(
               store: widget.store,
@@ -54,10 +63,7 @@ class _EcomAuditAppState extends State<EcomAuditApp> {
             );
           case _Stage.main:
             home = widget.store.settings.setupDone
-                ? HomeShell(
-                    store: widget.store,
-                    onLogout: () => setState(() => _stage = _Stage.login),
-                  )
+                ? HomeShell(store: widget.store, onLogout: _logout)
                 : SetupScreen(store: widget.store);
         }
         return MaterialApp(
@@ -77,17 +83,20 @@ void showHelpDialog(BuildContext context) {
     builder: (ctx) => AlertDialog(
       title: const Text('Help & Support'),
       content: const Text(
-          'Ecom Audit is a free, offline-first app for Pakistani e-commerce sellers.\n\n'
-          '• Add products first, then orders and parcels.\n'
-          '• Import parcels from a CSV (CN, ref, booking_date, consignee, city, status, COD, shipping_charge, tax).\n'
-          '• Record courier payments in Payments — duplicate Transaction IDs are refused.\n'
-          '• Delivered never means paid: a parcel is Settled only when a payment or settlement CSV matches it.\n'
-          '• Export any report as CSV from the Reports tab.\n'
-          '• Your data stays on your device. Export a JSON backup from Settings.'),
+        'Ecom Audit is a free, offline-first app for Pakistani e-commerce sellers.\n\n'
+        '• Add products first, then orders and parcels.\n'
+        '• Import parcels from a CSV (CN, ref, booking_date, consignee, city, status, COD, shipping_charge, tax).\n'
+        '• Record courier payments in Payments — duplicate Transaction IDs are refused.\n'
+        '• Delivered never means paid: a parcel is Settled only when a payment or settlement CSV matches it.\n'
+        '• Connect couriers in More → Courier Connect, then Sync Now. Auto-sync runs every 30 minutes while the app is open.\n'
+        '• Export any report as CSV from the Reports tab.\n'
+        '• Your account and data stay on your device. Export a JSON backup from Settings.',
+      ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close')),
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Close'),
+        ),
       ],
     ),
   );
@@ -104,6 +113,28 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  Timer? _autoSyncTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoSync());
+    _autoSyncTimer = Timer.periodic(
+      const Duration(minutes: 30),
+      (_) => _maybeAutoSync(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _maybeAutoSync() async {
+    if (!mounted || !widget.store.autoSyncDue) return;
+    await widget.store.syncAllCouriers(trigger: 'auto');
+  }
 
   static const _titles = ['Dashboard', 'Orders', 'Reports', 'More'];
 
@@ -111,11 +142,14 @@ class _HomeShellState extends State<HomeShell> {
 
   void _openShipments() {
     Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => _SubPage(
-                title: 'Courier History',
-                child: ShipmentsScreen(store: widget.store))));
+      context,
+      MaterialPageRoute(
+        builder: (_) => _SubPage(
+          title: 'Courier History',
+          child: ShipmentsScreen(store: widget.store),
+        ),
+      ),
+    );
   }
 
   @override
@@ -123,9 +157,10 @@ class _HomeShellState extends State<HomeShell> {
     final store = widget.store;
     final pages = <Widget>[
       DashboardScreen(
-          store: store,
-          onAddOrder: () => _goTo(1),
-          onNewParcel: _openShipments),
+        store: store,
+        onAddOrder: () => _goTo(1),
+        onNewParcel: _openShipments,
+      ),
       OrdersScreen(store: store),
       ReportsScreen(store: store),
       MoreScreen(store: store, onLogout: widget.onLogout),
@@ -153,11 +188,14 @@ class _HomeShellState extends State<HomeShell> {
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
           BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long), label: 'Orders'),
+            icon: Icon(Icons.receipt_long),
+            label: 'Orders',
+          ),
           BottomNavigationBarItem(
-              icon: Icon(Icons.assessment), label: 'Reports'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.more_horiz), label: 'More'),
+            icon: Icon(Icons.assessment),
+            label: 'Reports',
+          ),
+          BottomNavigationBarItem(icon: Icon(Icons.more_horiz), label: 'More'),
         ],
       ),
     );
@@ -175,24 +213,30 @@ class _HomeShellState extends State<HomeShell> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: alerts
-                    .map((a) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(Icons.warning_amber,
-                                  color: AppColors.warning, size: 18),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text(a)),
-                            ],
-                          ),
-                        ))
+                    .map(
+                      (a) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.warning_amber,
+                              color: AppColors.warning,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(a)),
+                          ],
+                        ),
+                      ),
+                    )
                     .toList(),
               ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
         ],
       ),
     );
@@ -219,13 +263,13 @@ class MoreScreen extends StatelessWidget {
                   radius: 28,
                   backgroundColor: const Color(0xFFE8F0FE),
                   child: Text(
-                      s.ownerName.isEmpty
-                          ? 'E'
-                          : s.ownerName[0].toUpperCase(),
-                      style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary)),
+                    s.ownerName.isEmpty ? 'E' : s.ownerName[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -233,21 +277,24 @@ class MoreScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                          s.ownerName.isEmpty ? 'Your Business' : s.ownerName,
-                          style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.cardText)),
+                        s.ownerName.isEmpty ? 'Your Business' : s.ownerName,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.cardText,
+                        ),
+                      ),
                       Text(
-                          s.businessName.isEmpty
-                              ? 'Set up your business in Settings'
-                              : s.businessName,
-                          style: const TextStyle(
-                              color: AppColors.cardMuted)),
+                        s.businessName.isEmpty
+                            ? 'Set up your business in Settings'
+                            : s.businessName,
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      ),
                       if (s.email.isNotEmpty)
-                        Text(s.email,
-                            style: const TextStyle(
-                                color: AppColors.cardMuted)),
+                        Text(
+                          s.email,
+                          style: const TextStyle(color: AppColors.cardMuted),
+                        ),
                     ],
                   ),
                 ),
@@ -256,104 +303,183 @@ class MoreScreen extends StatelessWidget {
           ),
         ),
         const SectionTitle('Manage'),
-        _moreTile(context, Icons.local_shipping, 'Courier Connect',
-            'Connect TCS, PostEx, Leopards and more', () {
-          Navigator.push(
+        _moreTile(
+          context,
+          Icons.local_shipping,
+          'Courier Connect',
+          'Connect TCS, PostEx, Leopards and more',
+          () {
+            Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => _SubPage(
-                      title: 'Courier Connect',
-                      child: CouriersScreen(store: store))));
-        }),
-        _moreTile(context, Icons.history, 'Courier History',
-            'Parcel history and tracking', () {
-          Navigator.push(
+                builder: (_) => _SubPage(
+                  title: 'Courier Connect',
+                  child: CouriersScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
+          Icons.history,
+          'Courier History',
+          'Parcel history and tracking',
+          () {
+            Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => _SubPage(
-                      title: 'Courier History',
-                      child: ShipmentsScreen(store: store))));
-        }),
-        _moreTile(context, Icons.account_balance_wallet, 'COD Reconciliation',
-            'Payments, audit, settlements, banks', () {
-          Navigator.push(
+                builder: (_) => _SubPage(
+                  title: 'Courier History',
+                  child: ShipmentsScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
+          Icons.account_balance_wallet,
+          'COD Reconciliation',
+          'Payments, audit, settlements, banks',
+          () {
+            Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => _SubPage(
-                      title: 'Payments & COD Audit',
-                      child: PaymentsScreen(store: store))));
-        }),
-        _moreTile(context, Icons.calculate, 'Profit Calculator',
-            'Per-order profit and margins', () {
-          Navigator.push(
+                builder: (_) => _SubPage(
+                  title: 'Payments & COD Audit',
+                  child: PaymentsScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
+          Icons.calculate,
+          'Profit Calculator',
+          'Per-order profit and margins',
+          () {
+            Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => _SubPage(
-                      title: 'Profit Calculator',
-                      child: ProfitScreen(store: store))));
-        }),
-        _moreTile(context, Icons.inventory_2, 'Products',
-            'Product costs and stock', () {
-          Navigator.push(
+                builder: (_) => _SubPage(
+                  title: 'Profit Calculator',
+                  child: ProfitScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
+          Icons.inventory_2,
+          'Products',
+          'Product costs and stock',
+          () {
+            Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => _SubPage(
-                      title: 'Products',
-                      child: ProductsScreen(store: store))));
-        }),
-        _moreTile(context, Icons.assessment, 'Reports',
-            '10 reports with CSV export', () {
-          Navigator.push(
+                builder: (_) => _SubPage(
+                  title: 'Products',
+                  child: ProductsScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
+          Icons.assessment,
+          'Reports',
+          '10 reports with CSV export',
+          () {
+            Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => _SubPage(
-                      title: 'Reports',
-                      child: ReportsScreen(store: store))));
-        }),
-        _moreTile(context, Icons.settings, 'Settings',
-            'Business, currency, rates, data', () {
-          Navigator.push(
+                builder: (_) => _SubPage(
+                  title: 'Reports',
+                  child: ReportsScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
+          Icons.settings,
+          'Settings',
+          'Business, currency, rates, data',
+          () {
+            Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) => _SubPage(
-                      title: 'Settings',
-                      child: SettingsScreen(store: store))));
-        }),
-        _moreTile(context, Icons.help_outline, 'Help & Support',
-            'How the app works', () => showHelpDialog(context)),
+                builder: (_) => _SubPage(
+                  title: 'Settings',
+                  child: SettingsScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
+          Icons.help_outline,
+          'Help & Support',
+          'How the app works',
+          () => showHelpDialog(context),
+        ),
         Card(
           margin: const EdgeInsets.only(bottom: 10),
           child: ListTile(
             leading: const Icon(Icons.logout, color: AppColors.danger),
-            title: const Text('Logout',
-                style: TextStyle(
-                    fontWeight: FontWeight.w600, color: AppColors.danger)),
+            title: const Text(
+              'Logout',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.danger,
+              ),
+            ),
             onTap: onLogout,
           ),
         ),
         const SizedBox(height: 8),
         Center(
-          child: Text('Ecom Audit v1.0.0',
-              style: TextStyle(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white60
-                      : AppColors.cardMuted)),
+          child: Text(
+            'Ecom Audit v1.1.0',
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white60
+                  : AppColors.cardMuted,
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _moreTile(BuildContext context, IconData icon, String title,
-      String subtitle, VoidCallback onTap) {
+  Widget _moreTile(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: Icon(icon, color: AppColors.primary),
-        title: Text(title,
-            style: const TextStyle(
-                fontWeight: FontWeight.w600, color: AppColors.cardText)),
-        subtitle:
-            Text(subtitle, style: const TextStyle(color: AppColors.cardMuted)),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AppColors.cardText,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: AppColors.cardMuted),
+        ),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
       ),
@@ -383,9 +509,11 @@ class _ProfileDrawer extends StatelessWidget {
   void _push(BuildContext context, String title, Widget child) {
     Navigator.pop(context);
     Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => _SubPage(title: title, child: child)));
+      context,
+      MaterialPageRoute(
+        builder: (_) => _SubPage(title: title, child: child),
+      ),
+    );
   }
 
   @override
@@ -404,23 +532,27 @@ class _ProfileDrawer extends StatelessWidget {
                   radius: 26,
                   backgroundColor: AppColors.primary,
                   child: Text(
-                      s.ownerName.isEmpty
-                          ? 'E'
-                          : s.ownerName[0].toUpperCase(),
-                      style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white)),
+                    s.ownerName.isEmpty ? 'E' : s.ownerName[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 10),
-                Text(s.ownerName.isEmpty ? 'Your Business' : s.ownerName,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700)),
                 Text(
-                    s.businessName.isEmpty ? 'Ecom Audit' : s.businessName,
-                    style: const TextStyle(color: Colors.white70)),
+                  s.ownerName.isEmpty ? 'Your Business' : s.ownerName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  s.businessName.isEmpty ? 'Ecom Audit' : s.businessName,
+                  style: const TextStyle(color: Colors.white70),
+                ),
               ],
             ),
           ),
@@ -439,7 +571,10 @@ class _ProfileDrawer extends StatelessWidget {
             leading: const Icon(Icons.account_balance_wallet),
             title: const Text('COD Reconciliation'),
             onTap: () => _push(
-                context, 'Payments & COD Audit', PaymentsScreen(store: store)),
+              context,
+              'Payments & COD Audit',
+              PaymentsScreen(store: store),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.calculate),
@@ -456,14 +591,12 @@ class _ProfileDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.receipt_long),
             title: const Text('Orders'),
-            onTap: () =>
-                _push(context, 'Orders', OrdersScreen(store: store)),
+            onTap: () => _push(context, 'Orders', OrdersScreen(store: store)),
           ),
           ListTile(
             leading: const Icon(Icons.assessment),
             title: const Text('Reports'),
-            onTap: () =>
-                _push(context, 'Reports', ReportsScreen(store: store)),
+            onTap: () => _push(context, 'Reports', ReportsScreen(store: store)),
           ),
           ListTile(
             leading: const Icon(Icons.settings),
@@ -481,8 +614,10 @@ class _ProfileDrawer extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.logout, color: AppColors.danger),
-            title: const Text('Logout',
-                style: TextStyle(color: AppColors.danger)),
+            title: const Text(
+              'Logout',
+              style: TextStyle(color: AppColors.danger),
+            ),
             onTap: () {
               Navigator.pop(context);
               onLogout();
@@ -491,11 +626,14 @@ class _ProfileDrawer extends StatelessWidget {
           const Divider(),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('Ecom Audit v1.0.0',
-                style: TextStyle(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white60
-                        : AppColors.cardMuted)),
+            child: Text(
+              'Ecom Audit v1.1.0',
+              style: TextStyle(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white60
+                    : AppColors.cardMuted,
+              ),
+            ),
           ),
         ],
       ),

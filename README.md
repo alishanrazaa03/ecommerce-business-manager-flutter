@@ -10,15 +10,21 @@ e-commerce sellers. Installs as a direct APK (no Play Store).
   chart, courier performance, in-app alerts.
 - **Orders** — add/edit/search, cost snapshot per order (later product price
   changes never rewrite old orders).
-- **Shipments** — parcels with status filters (incl. stuck > 7 days), CSV
-  import (duplicate CNs skipped, statuses normalized), CSV export.
+- **Shipments** — parcels with status filters (incl. stuck > 7 days), manual parcel/report CSV upload (existing CNs updated), bulk CN paste,
+  courier sync, CSV export.
 - **Products** — cost = purchase + packing + other; cost history preserved.
 - **Profit** — calculator (selling price − all costs = net profit + margin),
   per-order profit/loss, product-wise and courier-wise summaries, ad-expense
   entry with ROAS.
+- **Account** — local sign-up/login with hashed password, persistent
+  session, logout and change-password. No cloud account.
 - **Couriers** — TCS, PostEx, Leopards, M&P, Trax, Call Courier,
-  Pakistan Post, Other. Credentials stored on-device only; local Test
-  Connection (TCS Client ID validation). Live API sync is Phase 2.
+  Pakistan Post, Other. Credentials stored on-device only. Live Test
+  Connection, manual Sync Now, Sync All and 30-minute auto-sync while the
+  app is open. PostEx, Leopards and M&P import account parcels; TCS can
+  import with eCom credentials. Sync fetches status/history, delivered and
+  returned state, COD, charges, tax and payment/settlement details where
+  the courier API provides them.
 - **Payments & COD Audit** — payment records (duplicate Transaction IDs
   refused), bank accounts, per-courier Expected vs Received vs Outstanding,
   delivered-but-not-settled list, settlement CSV import, manual adjustments
@@ -40,7 +46,7 @@ offline on Android and in the web preview, and persists across reloads.
 export PATH="$HOME/flutter/bin:$PATH"
 flutter pub get
 flutter analyze        # 0 issues
-flutter test           # 10 tests
+flutter test           # 18 tests
 flutter build web --release   # preview in build/web
 ```
 
@@ -52,4 +58,4 @@ loopback failure); the release APK is built by GitHub Actions — see
 ## Tech
 
 Flutter 3.50.2 / Dart 3.14.2, Material 3, `fl_chart`, `shared_preferences`,
-`file_picker`, `intl`. No backend, no accounts, no paid packages.
+`file_picker`, `intl`, `http`, `crypto`. No backend or paid packages.

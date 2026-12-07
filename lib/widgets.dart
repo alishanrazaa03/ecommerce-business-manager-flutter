@@ -1,7 +1,9 @@
 // Shared widgets + small helpers used across screens.
 import 'dart:convert';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'models.dart';
 import 'theme.dart';
 
@@ -40,7 +42,10 @@ void showSnack(BuildContext context, String message, {bool error = false}) {
 }
 
 Future<bool> confirmDialog(
-    BuildContext context, String title, String message) async {
+  BuildContext context,
+  String title,
+  String message,
+) async {
   final r = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -48,13 +53,15 @@ Future<bool> confirmDialog(
       content: Text(message),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel')),
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
         ElevatedButton(
           onPressed: () => Navigator.pop(ctx, true),
           style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              minimumSize: const Size(90, 40)),
+            backgroundColor: AppColors.danger,
+            minimumSize: const Size(90, 40),
+          ),
           child: const Text('Delete'),
         ),
       ],
@@ -97,33 +104,42 @@ class StatCard extends StatelessWidget {
                 Icon(icon, size: 18, color: AppColors.primary),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(label,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.cardMuted)),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.cardMuted,
+                    ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            Text(value,
-                style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: valueColor ?? AppColors.cardText)),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: valueColor ?? AppColors.cardText,
+              ),
+            ),
             if (trend != null) ...[
               const SizedBox(height: 4),
               Row(
                 children: [
                   Icon(
-                      trendUp ? Icons.arrow_upward : Icons.arrow_downward,
-                      size: 13,
-                      color: trendUp ? AppColors.success : AppColors.danger),
+                    trendUp ? Icons.arrow_upward : Icons.arrow_downward,
+                    size: 13,
+                    color: trendUp ? AppColors.success : AppColors.danger,
+                  ),
                   const SizedBox(width: 2),
-                  Text(trend!,
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: trendUp
-                              ? AppColors.success
-                              : AppColors.danger)),
+                  Text(
+                    trend!,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: trendUp ? AppColors.success : AppColors.danger,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -161,25 +177,31 @@ class EmptyState extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 36,
-              backgroundColor:
-                  dark ? AppColors.navyCard : const Color(0xFFE8EEF7),
+              backgroundColor: dark
+                  ? AppColors.navyCard
+                  : const Color(0xFFE8EEF7),
               child: Icon(icon, size: 34, color: AppColors.primary),
             ),
             const SizedBox(height: 16),
-            Text(title,
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: dark ? Colors.white : AppColors.cardText)),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: dark ? Colors.white : AppColors.cardText,
+              ),
+            ),
             const SizedBox(height: 8),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: dark ? Colors.white70 : AppColors.cardMuted)),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: dark ? Colors.white70 : AppColors.cardMuted,
+              ),
+            ),
             if (buttonLabel != null) ...[
               const SizedBox(height: 20),
-              ElevatedButton(
-                  onPressed: onButton, child: Text(buttonLabel!)),
+              ElevatedButton(onPressed: onButton, child: Text(buttonLabel!)),
             ],
           ],
         ),
@@ -201,11 +223,14 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(title,
-                style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: dark ? Colors.white : AppColors.cardText)),
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: dark ? Colors.white : AppColors.cardText,
+              ),
+            ),
           ),
           trailing ?? const SizedBox.shrink(),
         ],
@@ -219,8 +244,13 @@ class MoneyRow extends StatelessWidget {
   final double value;
   final bool bold;
   final Color? valueColor;
-  const MoneyRow(this.label, this.value,
-      {super.key, this.bold = false, this.valueColor});
+  const MoneyRow(
+    this.label,
+    this.value, {
+    super.key,
+    this.bold = false,
+    this.valueColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -229,16 +259,22 @@ class MoneyRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.cardMuted,
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.normal)),
-          Text(money(value),
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-                  color: valueColor ?? AppColors.cardText)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.cardMuted,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
+            ),
+          ),
+          Text(
+            money(value),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              color: valueColor ?? AppColors.cardText,
+            ),
+          ),
         ],
       ),
     );
@@ -274,10 +310,14 @@ Widget statusChip(String status) {
   }
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration:
-        BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-    child: Text(label,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+    ),
   );
 }
 
@@ -336,11 +376,10 @@ class EcomAuditLogo extends StatelessWidget {
   const EcomAuditLogo({super.key, this.size = 110});
 
   Widget _bar(double w, double h, Color c) => Container(
-        width: w,
-        height: h,
-        decoration:
-            BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-      );
+    width: w,
+    height: h,
+    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -367,8 +406,11 @@ class EcomAuditLogo extends StatelessWidget {
           Positioned(
             right: size * 0.02,
             top: 0,
-            child: Icon(Icons.trending_up,
-                size: size * 0.36, color: Colors.white),
+            child: Icon(
+              Icons.trending_up,
+              size: size * 0.36,
+              color: Colors.white,
+            ),
           ),
           Positioned(
             right: 0,
@@ -376,9 +418,14 @@ class EcomAuditLogo extends StatelessWidget {
             child: Container(
               padding: EdgeInsets.all(size * 0.045),
               decoration: const BoxDecoration(
-                  color: AppColors.primary, shape: BoxShape.circle),
-              child: Icon(Icons.shopping_cart_outlined,
-                  size: size * 0.24, color: Colors.white),
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.shopping_cart_outlined,
+                size: size * 0.24,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
@@ -392,11 +439,12 @@ class DateField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final bool required;
-  const DateField(
-      {super.key,
-      required this.controller,
-      required this.label,
-      this.required = true});
+  const DateField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.required = true,
+  });
 
   @override
   State<DateField> createState() => _DateFieldState();
@@ -418,8 +466,7 @@ class _DateFieldState extends State<DateField> {
             widget.required ? requiredValidator(v, widget.label) : null,
         onTap: () async {
           final now = DateTime.now();
-          final initial =
-              DateTime.tryParse(widget.controller.text) ?? now;
+          final initial = DateTime.tryParse(widget.controller.text) ?? now;
           final picked = await showDatePicker(
             context: context,
             initialDate: initial,
