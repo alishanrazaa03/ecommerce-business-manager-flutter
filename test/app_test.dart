@@ -2,6 +2,7 @@
 // manual report upload, and key widget flows.
 import 'dart:convert';
 
+import 'package:ecom_audit/cloud_service.dart';
 import 'package:ecom_audit/courier_api.dart';
 import 'package:ecom_audit/main.dart';
 import 'package:ecom_audit/models.dart';
@@ -609,6 +610,83 @@ void main() {
       expect(result.updates.single.settled, isTrue);
       expect(result.updates.single.settlementAmount, 2950);
       expect(result.updates.single.deliveryCharges, 220);
+    });
+  });
+
+  group('cloud account OTP', () {
+    test('email OTP login uploads data without courier credentials', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/auth/v1/otp')) {
+          return http.Response('{}', 200);
+        }
+        if (request.url.path.endsWith('/auth/v1/verify')) {
+          return http.Response(
+            jsonEncode({
+              'access_token': 'access-test',
+              'refresh_token': 'refresh-test',
+              'expires_in': 3600,
+              'user': {
+                'id': 'user-123',
+                'email': 'seller@example.com',
+                'user_metadata': {'name': 'Test Seller'},
+              },
+            }),
+            200,
+          );
+        }
+        if (request.method == 'GET' &&
+            request.url.path.endsWith('/rest/v1/app_user_data')) {
+          return http.Response('[]', 200);
+        }
+        if (request.method == 'POST' &&
+            request.url.path.endsWith('/rest/v1/app_user_data')) {
+          return http.Response('', 201);
+        }
+        return http.Response('{}', 404);
+      });
+      final tokenStore = MemoryCloudTokenStore();
+      final store = AppStore(
+        prefs,
+        cloud: SupabaseCloudService(
+          client: client,
+          url: 'https://example.supabase.co',
+          anonKey: 'anon-test',
+          tokenStore: tokenStore,
+        ),
+      );
+      final conn = store.connectionFor('TCS');
+      conn.clientId = 'secret-client-id';
+      conn.password = 'secret-password';
+      await store.saveConnection(conn);
+
+      expect(
+        await store.sendCloudOtp(
+          name: 'Test Seller',
+          email: 'seller@example.com',
+        ),
+        isNull,
+      );
+      expect(
+        await store.verifyCloudOtp(
+          name: 'Test Seller',
+          email: 'seller@example.com',
+          code: '123456',
+        ),
+        isNull,
+      );
+      expect(store.isCloudLoggedIn, isTrue);
+      expect(tokenStore.value, contains('refresh-test'));
+      final upload = requests.lastWhere(
+        (r) =>
+            r.url.path.endsWith('/rest/v1/app_user_data') && r.method == 'POST',
+      );
+      expect(upload.body, isNot(contains('secret-client-id')));
+      expect(upload.body, isNot(contains('secret-password')));
+      expect(upload.headers['Authorization'], 'Bearer access-test');
     });
   });
 

@@ -312,21 +312,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       store.currentUserEmail,
                       style: const TextStyle(color: AppColors.cardMuted),
                     ),
+                    const SizedBox(height: 8),
+                    Text(
+                      store.isCloudLoggedIn
+                          ? 'Cloud account protected by email OTP'
+                          : store.cloudConfigured
+                          ? 'Local account on this device'
+                          : 'Local account (cloud not configured)',
+                      style: const TextStyle(color: AppColors.cardMuted),
+                    ),
+                    if (store.cloudStatus.isNotEmpty)
+                      Text(
+                        store.cloudStatus,
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      ),
                     const SizedBox(height: 12),
-                    AppTextField(
-                      controller: _currentPassword,
-                      label: 'Current Password',
-                      obscure: true,
-                    ),
-                    AppTextField(
-                      controller: _newPassword,
-                      label: 'New Password',
-                      obscure: true,
-                    ),
-                    ElevatedButton(
-                      onPressed: _changePassword,
-                      child: const Text('Change Password'),
-                    ),
+                    if (store.isCloudLoggedIn) ...[
+                      ElevatedButton.icon(
+                        onPressed: store.cloudSyncing
+                            ? null
+                            : () async {
+                                final error = await store.syncCloudNow();
+                                if (context.mounted) {
+                                  showSnack(
+                                    context,
+                                    error ?? 'Cloud data synced securely',
+                                  );
+                                }
+                              },
+                        icon: const Icon(Icons.cloud_sync_outlined),
+                        label: Text(
+                          store.cloudSyncing
+                              ? 'Syncing...'
+                              : 'Sync Cloud Data Now',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Courier passwords/API keys stay on this device and are not uploaded.',
+                        style: TextStyle(color: AppColors.cardMuted),
+                      ),
+                    ] else ...[
+                      AppTextField(
+                        controller: _currentPassword,
+                        label: 'Current Password',
+                        obscure: true,
+                      ),
+                      AppTextField(
+                        controller: _newPassword,
+                        label: 'New Password',
+                        obscure: true,
+                      ),
+                      ElevatedButton(
+                        onPressed: _changePassword,
+                        child: const Text('Change Password'),
+                      ),
+                    ],
                   ],
                 ),
               ),

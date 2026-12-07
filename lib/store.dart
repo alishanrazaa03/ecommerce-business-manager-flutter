@@ -1,6 +1,7 @@
 // Central app state: all data, persistence (SharedPreferences JSON — works
 // on Android and web), and every business calculation in one place so the
 // screens stay thin and the tests can exercise the math directly.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -8,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cloud_service.dart';
 import 'courier_api.dart';
 import 'models.dart';
 
@@ -134,15 +136,22 @@ class CourierAudit {
 class AppStore extends ChangeNotifier {
   final SharedPreferences prefs;
   final CourierApiService courierApi;
+  final SupabaseCloudService cloud;
 
-  AppStore(this.prefs, {CourierApiService? courierApi})
-    : courierApi = courierApi ?? CourierApiService() {
+  AppStore(
+    this.prefs, {
+    CourierApiService? courierApi,
+    SupabaseCloudService? cloud,
+  }) : courierApi = courierApi ?? CourierApiService(),
+       cloud = cloud ?? SupabaseCloudService() {
     _load();
   }
 
   static Future<AppStore> create() async {
     final prefs = await SharedPreferences.getInstance();
-    return AppStore(prefs);
+    final store = AppStore(prefs);
+    await store.restoreCloudSession();
+    return store;
   }
 
   // ---- data ----
@@ -158,15 +167,26 @@ class AppStore extends ChangeNotifier {
   List<SyncLog> syncLogs = [];
   AuthAccount? authAccount;
   String sessionEmail = '';
+  CloudSession? cloudSession;
+  String cloudStatus = '';
+  bool cloudSyncing = false;
+  Timer? _cloudUploadTimer;
+  bool _applyingCloudData = false;
   final Set<String> syncingCouriers = {};
   AppSettings settings = AppSettings();
 
-  bool get hasAccount => authAccount != null;
+  bool get hasAccount => authAccount != null || cloudSession != null;
+  bool get cloudConfigured => cloud.configured;
+  bool get isCloudLoggedIn => cloudSession != null;
   bool get isLoggedIn =>
-      authAccount != null &&
-      sessionEmail.toLowerCase() == authAccount!.email.toLowerCase();
-  String get currentUserName => authAccount?.name ?? settings.ownerName;
-  String get currentUserEmail => authAccount?.email ?? settings.email;
+      cloudSession != null ||
+      (authAccount != null &&
+          sessionEmail.toLowerCase() == authAccount!.email.toLowerCase());
+  String get currentUserName => (cloudSession?.name.isNotEmpty ?? false)
+      ? cloudSession!.name
+      : authAccount?.name ?? settings.ownerName;
+  String get currentUserEmail =>
+      cloudSession?.email ?? authAccount?.email ?? settings.email;
 
   // ---- filters (dashboard / reports) ----
   String dateFilterLabel = 'This Month';
@@ -260,6 +280,157 @@ class AppStore extends ChangeNotifier {
   Future<void> persist() async {
     await _save();
     notifyListeners();
+    _scheduleCloudUpload();
+  }
+
+  void _scheduleCloudUpload() {
+    if (cloudSession == null || _applyingCloudData) return;
+    _cloudUploadTimer?.cancel();
+    _cloudUploadTimer = Timer(const Duration(seconds: 2), () {
+      unawaited(syncCloudNow(silent: true));
+    });
+  }
+
+  Map<String, dynamic> _cloudDataMap() => {
+    'version': 1,
+    'settings': settings.toJson(),
+    'orders': orders.map((e) => e.toJson()).toList(),
+    'parcels': parcels.map((e) => e.toJson()).toList(),
+    'products': products.map((e) => e.toJson()).toList(),
+    'payments': payments.map((e) => e.toJson()).toList(),
+    'bankAccounts': bankAccounts.map((e) => e.toJson()).toList(),
+    'expenses': expenses.map((e) => e.toJson()).toList(),
+    'adjustments': adjustments.map((e) => e.toJson()).toList(),
+    'auditTrail': auditTrail.map((e) => e.toJson()).toList(),
+    'syncLogs': syncLogs.map((e) => e.toJson()).toList(),
+    // Courier credentials intentionally stay on this device only.
+  };
+
+  Future<void> _applyCloudData(Map<String, dynamic> data) async {
+    List<T> read<T>(String key, T Function(Map<String, dynamic>) f) {
+      final raw = data[key];
+      if (raw is! List) return <T>[];
+      return raw
+          .whereType<Map>()
+          .map((e) => f(e.cast<String, dynamic>()))
+          .toList();
+    }
+
+    _applyingCloudData = true;
+    try {
+      if (data['settings'] is Map) {
+        settings = AppSettings.fromJson(
+          (data['settings'] as Map).cast<String, dynamic>(),
+        );
+      }
+      orders = read<Order>('orders', Order.fromJson);
+      parcels = read<Parcel>('parcels', Parcel.fromJson);
+      products = read<Product>('products', Product.fromJson);
+      payments = read<Payment>('payments', Payment.fromJson);
+      bankAccounts = read<BankAccount>('bankAccounts', BankAccount.fromJson);
+      expenses = read<Expense>('expenses', Expense.fromJson);
+      adjustments = read<Adjustment>('adjustments', Adjustment.fromJson);
+      auditTrail = read<AuditEntry>('auditTrail', AuditEntry.fromJson);
+      syncLogs = read<SyncLog>('syncLogs', SyncLog.fromJson);
+      await _save();
+    } finally {
+      _applyingCloudData = false;
+    }
+    notifyListeners();
+  }
+
+  Future<void> restoreCloudSession() async {
+    if (!cloud.configured) return;
+    cloudSession = await cloud.restoreSession();
+    if (cloudSession != null) {
+      settings.ownerName = cloudSession!.name.isEmpty
+          ? settings.ownerName
+          : cloudSession!.name;
+      settings.email = cloudSession!.email;
+      cloudStatus = 'Cloud account connected';
+      notifyListeners();
+      unawaited(syncCloudNow(downloadFirst: true, silent: true));
+    }
+  }
+
+  Future<String?> sendCloudOtp({
+    required String name,
+    required String email,
+  }) async {
+    if (name.trim().isEmpty) return 'Please enter your full name.';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
+      return 'Enter a valid email address.';
+    }
+    try {
+      await cloud.sendEmailOtp(name: name, email: email);
+      cloudStatus = 'OTP sent to ${email.trim()}';
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> verifyCloudOtp({
+    required String name,
+    required String email,
+    required String code,
+  }) async {
+    if (code.trim().length < 6) return 'Enter the 6-digit OTP code.';
+    try {
+      cloudSession = await cloud.verifyEmailOtp(
+        name: name,
+        email: email,
+        code: code,
+      );
+      settings.ownerName = cloudSession!.name.isEmpty
+          ? name.trim()
+          : cloudSession!.name;
+      settings.email = cloudSession!.email;
+      await syncCloudNow(downloadFirst: true);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      cloudSession = null;
+      return e.toString();
+    }
+  }
+
+  Future<String?> syncCloudNow({
+    bool downloadFirst = false,
+    bool silent = false,
+  }) async {
+    var session = cloudSession;
+    if (session == null) return 'Please login to your cloud account first.';
+    if (cloudSyncing) return null;
+    cloudSyncing = true;
+    if (!silent) {
+      cloudStatus = 'Syncing cloud data...';
+      notifyListeners();
+    }
+    try {
+      if (session.isExpired) {
+        session = await cloud.refresh(session);
+        cloudSession = session;
+      }
+      if (downloadFirst) {
+        final remote = await cloud.downloadData(session);
+        if (remote != null) {
+          await _applyCloudData(remote);
+          cloudStatus = 'Cloud data downloaded securely';
+          return null;
+        }
+      }
+      await cloud.uploadData(session, _cloudDataMap());
+      cloudStatus = 'Cloud data synced securely';
+      return null;
+    } catch (e) {
+      cloudStatus = e.toString();
+      return silent ? null : e.toString();
+    } finally {
+      cloudSyncing = false;
+      notifyListeners();
+    }
   }
 
   void _audit(String action, String detail) {
@@ -357,6 +528,11 @@ class AppStore extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _cloudUploadTimer?.cancel();
+    final session = cloudSession;
+    cloudSession = null;
+    cloudStatus = '';
+    if (session != null) await cloud.logout(session);
     sessionEmail = '';
     await _saveAuth();
     notifyListeners();
@@ -1293,19 +1469,7 @@ class AppStore extends ChangeNotifier {
   }
 
   String exportAllJson() {
-    final data = {
-      'settings': settings.toJson(),
-      'orders': orders.map((e) => e.toJson()).toList(),
-      'parcels': parcels.map((e) => e.toJson()).toList(),
-      'products': products.map((e) => e.toJson()).toList(),
-      'payments': payments.map((e) => e.toJson()).toList(),
-      'bankAccounts': bankAccounts.map((e) => e.toJson()).toList(),
-      'expenses': expenses.map((e) => e.toJson()).toList(),
-      'adjustments': adjustments.map((e) => e.toJson()).toList(),
-      'auditTrail': auditTrail.map((e) => e.toJson()).toList(),
-      'syncLogs': syncLogs.map((e) => e.toJson()).toList(),
-    };
-    return const JsonEncoder.withIndent('  ').convert(data);
+    return const JsonEncoder.withIndent('  ').convert(_cloudDataMap());
   }
 
   // ---- CSV exports ----

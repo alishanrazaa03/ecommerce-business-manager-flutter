@@ -59,3 +59,18 @@ loopback failure); the release APK is built by GitHub Actions — see
 
 Flutter 3.50.2 / Dart 3.14.2, Material 3, `fl_chart`, `shared_preferences`,
 `file_picker`, `intl`, `http`, `crypto`. No backend or paid packages.
+
+
+## Supabase cloud account (email OTP)
+
+Build with your Supabase project values:
+
+```bash
+flutter build apk --release   --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co   --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+```
+
+Before the first cloud login:
+
+1. Run `supabase_setup.sql` once in the Supabase SQL Editor.
+2. In Supabase Authentication email templates, make the Magic Link / OTP template show the numeric code with `{{ .Token }}` (otherwise Supabase sends a magic link instead of a code).
+3. Keep Row Level Security enabled. The app uploads business data only to the signed-in seller's own row; courier credentials stay on the device.
