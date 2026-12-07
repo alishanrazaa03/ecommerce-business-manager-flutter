@@ -40,6 +40,11 @@ jobs:
           done
           ls -la android/gradle/wrapper/gradle-wrapper.jar android/app/src/main/res/mipmap-hdpi/ic_launcher.png
 
+      - name: Restore stable Android signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ecom-audit-android-signing-v1
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -54,6 +59,6 @@ jobs:
       - name: Publish APK as GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
-          name: Ecom Audit v1.2.0 APK
+          tag_name: v1.3.0
+          name: Ecom Audit v1.3.0 APK
           files: build/app/outputs/flutter-apk/app-release.apk
