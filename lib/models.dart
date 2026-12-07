@@ -337,6 +337,11 @@ class Parcel {
   double settlementAmount;
   String? settlementDate;
   String settlementReference;
+  String productId;
+  String productName;
+  int productQuantity;
+  double productCost;
+  double packingCost;
 
   Parcel({
     required this.id,
@@ -364,6 +369,11 @@ class Parcel {
     this.settlementAmount = 0,
     this.settlementDate,
     this.settlementReference = '',
+    this.productId = '',
+    this.productName = '',
+    this.productQuantity = 1,
+    this.productCost = 0,
+    this.packingCost = 0,
   }) : trackingHistory = trackingHistory ?? [],
        bookingDate = bookingDate ?? dateKey(DateTime.now());
 
@@ -395,6 +405,11 @@ class Parcel {
     'settlementAmount': settlementAmount,
     'settlementDate': settlementDate,
     'settlementReference': settlementReference,
+    'productId': productId,
+    'productName': productName,
+    'productQuantity': productQuantity,
+    'productCost': productCost,
+    'packingCost': packingCost,
   };
 
   factory Parcel.fromJson(Map<String, dynamic> j) => Parcel(
@@ -425,6 +440,11 @@ class Parcel {
     settlementAmount: toDouble(j['settlementAmount']),
     settlementDate: j['settlementDate'] as String?,
     settlementReference: j['settlementReference'] as String? ?? '',
+    productId: j['productId'] as String? ?? '',
+    productName: j['productName'] as String? ?? '',
+    productQuantity: (j['productQuantity'] as num?)?.toInt() ?? 1,
+    productCost: toDouble(j['productCost']),
+    packingCost: toDouble(j['packingCost']),
   );
 }
 

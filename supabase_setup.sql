@@ -139,3 +139,12 @@ grant execute on function public.is_admin() to authenticated;
 grant execute on function public.admin_list_users() to authenticated;
 grant execute on function public.admin_set_subscription(uuid,text,text,int) to authenticated;
 grant execute on function public.request_subscription(text) to authenticated;
+
+-- Admin delete/password actions run only in the admin-users Edge Function.
+-- It verifies the caller's JWT and checks this table with the server-side
+-- secret/service-role key. RLS stays enabled and no client policy is added.
+grant select on public.admin_users to service_role;
+
+-- Remove older direct-to-auth RPCs if a previous setup created them.
+drop function if exists public.admin_delete_user(uuid);
+drop function if exists public.admin_reset_password(uuid, text);

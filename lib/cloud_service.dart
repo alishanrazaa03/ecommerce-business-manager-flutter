@@ -177,9 +177,11 @@ class SupabaseCloudService {
                     message)
                 .toString();
       }
-      if (message.toLowerCase().contains('token has expired') ||
-          message.toLowerCase().contains('invalid token') ||
-          message.toLowerCase().contains('otp')) {
+      final lowerMessage = message.toLowerCase();
+      if (path.startsWith('/auth/v1/verify') &&
+          (lowerMessage.contains('token has expired') ||
+              lowerMessage.contains('invalid token') ||
+              lowerMessage.contains('otp'))) {
         message = 'OTP code is incorrect or expired. Request a new code.';
       }
       throw CloudException(message);
@@ -340,54 +342,6 @@ class SupabaseCloudService {
     final session = _sessionFrom(data, fallbackName: name);
     await saveSession(session);
     return session;
-  }
-
-  Future<bool> isAdmin(CloudSession session) async {
-    final data = await _request(
-      'POST',
-      '/rest/v1/rpc/is_admin',
-      accessToken: session.accessToken,
-      body: {},
-    );
-    return data == true;
-  }
-
-  Future<List<Map<String, dynamic>>> adminListUsers(
-    CloudSession session,
-  ) async {
-    final data = await _request(
-      'POST',
-      '/rest/v1/rpc/admin_list_users',
-      accessToken: session.accessToken,
-      body: {},
-    );
-    if (data is List) {
-      return data
-          .whereType<Map>()
-          .map((e) => e.cast<String, dynamic>())
-          .toList();
-    }
-    return [];
-  }
-
-  Future<void> adminSetSubscription(
-    CloudSession session, {
-    required String userId,
-    required String plan,
-    required String status,
-    required int days,
-  }) async {
-    await _request(
-      'POST',
-      '/rest/v1/rpc/admin_set_subscription',
-      accessToken: session.accessToken,
-      body: {
-        'p_user_id': userId,
-        'p_plan': plan,
-        'p_status': status,
-        'p_days': days,
-      },
-    );
   }
 
   Future<Map<String, dynamic>?> mySubscription(CloudSession session) async {

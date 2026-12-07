@@ -216,6 +216,8 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
                                   '${p.consignee} • ${p.phone} • ${p.city} • ${p.bookingDate}${isStuck ? ' • STUCK >7 days' : ''}',
                                   if (p.rawStatus.isNotEmpty)
                                     'Courier: ${p.rawStatus}',
+                                  if (p.productName.isNotEmpty)
+                                    'Product: ${p.productName} × ${p.productQuantity} • Cost ${money((p.productCost + p.packingCost) * p.productQuantity, store.settings.currency)}',
                                   'Payment: ${p.paymentStatus}${p.settlementReference.isEmpty ? '' : ' • ${p.settlementReference}'}',
                                   if (p.lastSyncedAt != null)
                                     'Synced: ${p.lastSyncedAt!.replaceFirst('T', ' ').split('.').first}',
@@ -394,6 +396,8 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
   String _courier = 'TCS';
   String _status = 'booked';
   String _paymentStatus = 'pending';
+  String _productId = '';
+  late final TextEditingController _productQty;
 
   @override
   void initState() {
@@ -431,6 +435,8 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
     _courier = e?.courier ?? 'TCS';
     _status = e?.status ?? 'booked';
     _paymentStatus = e?.paymentStatus ?? 'pending';
+    _productId = e?.productId ?? '';
+    _productQty = TextEditingController(text: '${e?.productQuantity ?? 1}');
   }
 
   @override
@@ -451,6 +457,7 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
       _returnDate,
       _estCharges,
       _actualCharges,
+      _productQty,
     ]) {
       c.dispose();
     }
@@ -485,6 +492,26 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
       settlementAmount: widget.existing?.settlementAmount ?? 0,
       settlementDate: widget.existing?.settlementDate,
       settlementReference: widget.existing?.settlementReference ?? '',
+      productId: _productId,
+      productName:
+          widget.store.products
+              .where((x) => x.id == _productId)
+              .map((x) => x.name)
+              .firstOrNull ??
+          '',
+      productQuantity: int.tryParse(_productQty.text) ?? 1,
+      productCost:
+          widget.store.products
+              .where((x) => x.id == _productId)
+              .map((x) => x.purchaseCost + x.otherExpenses)
+              .firstOrNull ??
+          0,
+      packingCost:
+          widget.store.products
+              .where((x) => x.id == _productId)
+              .map((x) => x.packingCost)
+              .firstOrNull ??
+          0,
     );
     await widget.store.saveParcel(p);
     if (!mounted) return;
@@ -525,6 +552,31 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
               validator: (v) => requiredValidator(v, 'CN'),
             ),
             AppTextField(controller: _orderRef, label: 'Order Ref'),
+            DropdownButtonFormField<String>(
+              initialValue: _productId,
+              decoration: const InputDecoration(
+                labelText: 'Product Sent in This Order',
+              ),
+              items: [
+                const DropdownMenuItem(
+                  value: '',
+                  child: Text('Auto / Not selected'),
+                ),
+                ...widget.store.products.map(
+                  (product) => DropdownMenuItem(
+                    value: product.id,
+                    child: Text(product.name),
+                  ),
+                ),
+              ],
+              onChanged: (v) => setState(() => _productId = v ?? ''),
+            ),
+            const SizedBox(height: 12),
+            AppTextField(
+              controller: _productQty,
+              label: 'Product Quantity',
+              keyboardType: TextInputType.number,
+            ),
             DateField(controller: _date, label: 'Booking Date'),
             AppTextField(
               controller: _consignee,

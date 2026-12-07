@@ -120,11 +120,11 @@ void main() {
         expect(st.totalCod, 2799);
         expect(st.courierCharges, 200);
         expect(st.tax, 300); // parcel tax 150 + order tax 150
-        expect(st.productCost, 1000); // 950 + 50 packing
+        expect(st.productCost, 950); // product 900 + packing 50, counted once
         expect(st.adExpenses, 300);
-        // Net = 2799 - 200 - 0 - 1000 - 300(tax) - 300(ads) = 999
-        expect(st.netProfit, 999);
-        expect(st.grossProfit, 1799);
+        // Net = 2799 - 200 - 0 - 950 - 300(tax) - 300(ads) = 1049
+        expect(st.netProfit, 1049);
+        expect(st.grossProfit, 1849);
       },
     );
 
@@ -655,6 +655,120 @@ void main() {
       expect(result.updates.single.settled, isTrue);
       expect(result.updates.single.settlementAmount, 2950);
       expect(result.updates.single.deliveryCharges, 220);
+    });
+
+    test(
+      'TCS sends normalized ENVIO bearer token on auth, inquiry and payment',
+      () async {
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/authentication/token')) {
+            return http.Response(
+              jsonEncode({'accesstoken': 'ecom-access-token'}),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/cnbulkinquiry')) {
+            return http.Response(
+              jsonEncode([
+                {
+                  'cnno': 'TCS123',
+                  'cnstatus': 'Delivered',
+                  'customerno': '12345',
+                },
+              ]),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/Payment/detail')) {
+            return http.Response(jsonEncode([]), 200);
+          }
+          return http.Response('{}', 404);
+        });
+        final service = CourierApiService(client: client);
+        final result = await service.fetch(
+          CourierConnection(
+            courier: 'TCS',
+            apiKey: '  Bearer   envio token  ',
+            username: 'seller-user',
+            password: 'seller-password',
+            accountNumber: '12345',
+            syncFromDate: dateKey(DateTime.now()),
+          ),
+          [],
+        );
+
+        expect(result.errors, isEmpty);
+        expect(result.updates.single.cn, 'TCS123');
+        expect(requests, hasLength(3));
+        expect(
+          requests.map((request) => request.url.path),
+          containsAll([
+            '/ecom/api/authentication/token',
+            '/ecom/api/inquiry/cnbulkinquiry',
+            '/ecom/api/Payment/detail',
+          ]),
+        );
+        for (final request in requests) {
+          expect(request.headers['Authorization'], 'Bearer enviotoken');
+        }
+        final inquiry = requests.singleWhere(
+          (request) => request.url.path.endsWith('/cnbulkinquiry'),
+        );
+        expect(inquiry.url.queryParameters['accesstoken'], 'ecom-access-token');
+      },
+    );
+
+    test('TCS history requires an ENVIO bearer token', () async {
+      var requestCount = 0;
+      final client = MockClient((request) async {
+        requestCount++;
+        return http.Response('{}', 500);
+      });
+      final service = CourierApiService(client: client);
+      final result = await service.fetch(
+        CourierConnection(
+          courier: 'TCS',
+          username: 'seller-user',
+          password: 'seller-password',
+          accountNumber: '12345',
+          syncFromDate: dateKey(DateTime.now()),
+        ),
+        [],
+      );
+
+      expect(requestCount, 0);
+      expect(result.errors.single, contains('ENVIO bearer token is missing'));
+      expect(result.errors.single, contains('Get Bearer Token'));
+    });
+
+    test('TCS invalid bearer token error is mapped clearly', () async {
+      final client = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'message': 'Invalid Bearer token. Mismatch configuration.',
+          }),
+          401,
+        );
+      });
+      final service = CourierApiService(client: client);
+      final result = await service.fetch(
+        CourierConnection(
+          courier: 'TCS',
+          apiKey: 'Bearer rejected-token',
+          username: 'seller-user',
+          password: 'seller-password',
+          accountNumber: '12345',
+          syncFromDate: dateKey(DateTime.now()),
+        ),
+        [],
+      );
+
+      expect(result.errors.single, contains('Regenerate/copy the full token'));
+      expect(result.errors.single, contains('same TCS account'));
+      expect(result.errors.single, isNot(contains('rejected-token')));
+      expect(result.errors.single, isNot(contains('seller-password')));
     });
   });
 

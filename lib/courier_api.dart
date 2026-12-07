@@ -897,12 +897,19 @@ class CourierApiService {
         conn.password.trim().isNotEmpty &&
         conn.accountNumber.trim().isNotEmpty) {
       try {
+        final envioToken = _normalizeBearerToken(conn.apiKey);
+        if (envioToken.isEmpty) {
+          throw const CourierApiException(
+            'TCS ENVIO bearer token is missing. Copy the full token from ENVIO Get Bearer Token and save it before syncing TCS history.',
+          );
+        }
+        final envioHeaders = {'Authorization': 'Bearer $envioToken'};
         final authUri = Uri.https(
           'ociconnect.tcscourier.com',
           '/ecom/api/authentication/token',
           {'username': conn.username.trim(), 'password': conn.password.trim()},
         );
-        final auth = await _get(authUri, const {}, conn);
+        final auth = await _get(authUri, envioHeaders, conn);
         _ensureOk(auth, conn, 'TCS eCom');
         final authData = _decode(auth.body);
         var accessToken = '';
@@ -933,13 +940,7 @@ class CourierApiService {
               'todate': dateKey(end),
               'accesstoken': accessToken,
             });
-            final r = await _get(
-              uri,
-              conn.apiKey.trim().isEmpty
-                  ? const {}
-                  : {'Authorization': 'Bearer ${conn.apiKey.trim()}'},
-              conn,
-            );
+            final r = await _get(uri, envioHeaders, conn);
             _ensureOk(r, conn, 'TCS eCom');
             for (final map in _candidateMaps(_decode(r.body))) {
               final cn = _string(map, const [
@@ -1338,6 +1339,11 @@ class CourierApiService {
     }
   }
 
+  String _normalizeBearerToken(String token) => token
+      .trim()
+      .replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s+'), '');
+
   void _ensureOk(_Response r, CourierConnection conn, String name) {
     if (r.statusCode >= 200 && r.statusCode < 300) return;
     final data = _decode(r.body);
@@ -1350,6 +1356,16 @@ class CourierApiService {
         'errorMessage',
         'detail',
       ]);
+    } else if (data is String) {
+      detail = data;
+    }
+    final lowerDetail = detail.toLowerCase();
+    if (name.toLowerCase().startsWith('tcs') &&
+        (lowerDetail.contains('invalid bearer token') ||
+            lowerDetail.contains('mismatch configuration'))) {
+      throw const CourierApiException(
+        'TCS bearer token was rejected. Regenerate/copy the full token from ENVIO Get Bearer Token, and make sure the ENVIO username, password and customer number belong to the same TCS account.',
+      );
     }
     detail = _safeMessage(detail, conn);
     throw CourierApiException(
@@ -1871,6 +1887,7 @@ class CourierApiService {
     var out = message.trim();
     for (final secret in [
       conn.apiKey,
+      _normalizeBearerToken(conn.apiKey),
       conn.apiSecret,
       conn.clientId,
       conn.password,

@@ -26,23 +26,8 @@ class DashboardDetailScreen extends StatelessWidget {
     return switch (mode) {
       'delivered' => all.where((p) => p.status == 'delivered').toList(),
       'returned' => all.where((p) => p.status == 'returned').toList(),
-      'pending' =>
-        all
-            .where(
-              (p) => p.status == 'booked' || p.status == 'delivery_attempted',
-            )
-            .toList(),
-      'in_transit' =>
-        all
-            .where(
-              (p) => [
-                'in_transit',
-                'out_for_delivery',
-                'picked_up',
-                'return_in_transit',
-              ].contains(p.status),
-            )
-            .toList(),
+      'pending' => all.where((p) => p.status == 'booked').toList(),
+      'in_transit' => all.where((p) => p.status == 'in_transit').toList(),
       'total_cod' => all.where((p) => p.status == 'delivered').toList(),
       'payment_received' =>
         all
@@ -156,6 +141,23 @@ class DashboardDetailScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (mode == 'payment_received' ||
+                  mode == 'payment_remaining') ...[
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () => mode == 'payment_received'
+                      ? _addManualPayment(context)
+                      : _removePending(context),
+                  icon: Icon(
+                    mode == 'payment_received' ? Icons.add : Icons.remove,
+                  ),
+                  label: Text(
+                    mode == 'payment_received'
+                        ? 'Add Manual Payment Received'
+                        : 'Remove Pending Amount',
+                  ),
+                ),
+              ],
               if (mode == 'ad_expenses' || mode == 'product_cost') ...[
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
@@ -259,6 +261,123 @@ class DashboardDetailScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _addManualPayment(BuildContext context) async {
+    final amount = TextEditingController();
+    var courier = store.courierFilter == 'All' ? 'TCS' : store.courierFilter;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Add Manual Payment Received'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: courier,
+                decoration: const InputDecoration(labelText: 'Courier'),
+                items: couriers
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setState(() => courier = v ?? 'TCS'),
+              ),
+              TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Amount received in account (PKR)',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final value = double.tryParse(amount.text) ?? 0;
+    if (value <= 0) return;
+    await store.savePayment(
+      Payment(
+        id: uid(),
+        courier: courier,
+        amount: value,
+        note: 'Manual received',
+      ),
+    );
+    if (context.mounted) showSnack(context, 'Manual payment received added');
+  }
+
+  Future<void> _removePending(BuildContext context) async {
+    final amount = TextEditingController();
+    final reason = TextEditingController(text: 'Manual pending removal');
+    var courier = store.courierFilter == 'All' ? 'TCS' : store.courierFilter;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Remove Pending Amount'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: courier,
+                decoration: const InputDecoration(labelText: 'Courier'),
+                items: couriers
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setState(() => courier = v ?? 'TCS'),
+              ),
+              TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Amount to remove from pending (PKR)',
+                ),
+              ),
+              TextField(
+                controller: reason,
+                decoration: const InputDecoration(labelText: 'Reason'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final value = double.tryParse(amount.text) ?? 0;
+    if (value <= 0) return;
+    await store.saveAdjustment(
+      Adjustment(
+        id: uid(),
+        courier: courier,
+        amount: value,
+        reason: reason.text.trim().isEmpty
+            ? 'Manual pending removal'
+            : reason.text.trim(),
+      ),
+    );
+    if (context.mounted) showSnack(context, 'Pending amount removed');
   }
 
   Widget _parcelCard(Parcel p, String currency) {

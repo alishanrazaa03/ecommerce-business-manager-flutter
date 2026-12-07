@@ -6,6 +6,7 @@ import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'products.dart';
 
 class ProfitScreen extends StatefulWidget {
   final AppStore store;
@@ -230,6 +231,64 @@ class _ProfitScreenState extends State<ProfitScreen>
             ),
           ),
         ),
+        const SectionTitle('Products'),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ProductFormScreen(store: store),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Product'),
+                ),
+                if (store.products.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text(
+                      'No products added yet.',
+                      style: TextStyle(color: AppColors.cardMuted),
+                    ),
+                  )
+                else
+                  for (final product in store.products)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.inventory_2,
+                        color: AppColors.primary,
+                      ),
+                      title: Text(
+                        product.name,
+                        style: const TextStyle(color: AppColors.cardText),
+                      ),
+                      subtitle: Text(
+                        'Cost ${money(product.totalCost)} • Price ${money(product.sellingPrice)}',
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.edit, color: AppColors.primary),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ProductFormScreen(
+                              store: store,
+                              existing: product,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
         const SectionTitle('Add Ad Expense'),
         Card(
           child: Padding(
@@ -431,6 +490,7 @@ class _AdExpenseFormState extends State<_AdExpenseForm> {
   final _amount = TextEditingController();
   final _date = TextEditingController(text: dateKey(DateTime.now()));
   String _type = 'Meta';
+  String? _editingId;
 
   @override
   void dispose() {
@@ -471,16 +531,19 @@ class _AdExpenseFormState extends State<_AdExpenseForm> {
               if (!_formKey.currentState!.validate()) return;
               await widget.store.saveExpense(
                 Expense(
-                  id: uid(),
+                  id: _editingId ?? uid(),
                   date: _date.text,
                   type: _type,
                   amount: double.tryParse(_amount.text) ?? 0,
                 ),
               );
               _amount.clear();
+              setState(() => _editingId = null);
               if (context.mounted) showSnack(context, 'Ad expense saved');
             },
-            child: const Text('Save Ad Expense'),
+            child: Text(
+              _editingId == null ? 'Save Ad Expense' : 'Update Ad Expense',
+            ),
           ),
           const SizedBox(height: 12),
           ...widget.store.expenses.reversed
@@ -497,11 +560,25 @@ class _AdExpenseFormState extends State<_AdExpenseForm> {
                     e.date,
                     style: const TextStyle(color: AppColors.cardMuted),
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete, color: AppColors.danger),
-                    onPressed: () async {
-                      await widget.store.deleteExpense(e.id);
-                    },
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, color: AppColors.primary),
+                        onPressed: () => setState(() {
+                          _editingId = e.id;
+                          _type = e.type;
+                          _date.text = e.date;
+                          _amount.text = e.amount.toStringAsFixed(0);
+                        }),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: AppColors.danger),
+                        onPressed: () async {
+                          await widget.store.deleteExpense(e.id);
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ),

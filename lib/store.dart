@@ -190,6 +190,7 @@ class AppStore extends ChangeNotifier {
       : authAccount?.name ?? settings.ownerName;
   String get currentUserEmail =>
       cloudSession?.email ?? authAccount?.email ?? settings.email;
+  String? get currentCloudUserId => cloudSession?.userId;
 
   // ---- filters (dashboard / reports) ----
   String dateFilterLabel = 'This Month';
@@ -580,36 +581,6 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  Future<bool> checkAdmin() async {
-    if (cloudSession == null) return false;
-    try {
-      return await cloud.isAdmin(cloudSession!);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> adminUsers() async {
-    if (cloudSession == null) return [];
-    return cloud.adminListUsers(cloudSession!);
-  }
-
-  Future<void> adminSetSubscription(
-    String userId,
-    String plan,
-    String status,
-    int days,
-  ) async {
-    if (cloudSession == null) return;
-    await cloud.adminSetSubscription(
-      cloudSession!,
-      userId: userId,
-      plan: plan,
-      status: status,
-      days: days,
-    );
-  }
-
   Future<Map<String, dynamic>?> mySubscription() async {
     if (cloudSession == null) return null;
     try {
@@ -833,17 +804,56 @@ class AppStore extends ChangeNotifier {
     // Courier APIs may report either payment batches or settled amount per
     // parcel. Use the larger verified total so the same money is not counted
     // twice when both are available.
-    final codReceived = max(paymentRecordsTotal, settledParcelTotal);
+    final manualReceived = sum(
+      pays.where((p) => p.note == 'Manual received').map((p) => p.amount),
+    );
+    final adjustmentTotal = sum(
+      adjustments
+          .where(
+            (a) =>
+                (courierFilter == 'All' || a.courier == courierFilter) &&
+                activeDateFilter.includes(a.date),
+          )
+          .map((a) => a.amount),
+    );
+    final codReceived =
+        max(paymentRecordsTotal - manualReceived, settledParcelTotal) +
+        manualReceived +
+        adjustmentTotal;
     final courierCharges = sum(ps.map((p) => p.deliveryCharges));
     final returnCharges = sum(ps.map((p) => p.returnCharges));
     final tax =
         sum(ps.map((p) => p.tax)) +
         sum(os.where((o) => o.status == 'delivered').map((o) => o.tax));
-    final productCost = sum(
-      os
-          .where((o) => o.status == 'delivered')
-          .map((o) => o.productCost * o.quantity + o.packingCost * o.quantity),
-    );
+    final parcelCns = ps.map((p) => p.cn.trim().toLowerCase()).toSet();
+    final productCost =
+        sum(
+          deliveredParcels.map(
+            (p) => (p.productCost + p.packingCost) * p.productQuantity,
+          ),
+        ) +
+        sum(
+          os
+              .where(
+                (o) =>
+                    o.status == 'delivered' &&
+                    !parcelCns.contains(
+                      o.trackingNumber.trim().toLowerCase(),
+                    ) &&
+                    !ps.any(
+                      (p) =>
+                          p.courier == o.courier &&
+                          p.bookingDate == o.bookingDate &&
+                          (p.codAmount - o.codAmount).abs() < 1 &&
+                          (o.customerName.isEmpty ||
+                              p.consignee.toLowerCase() ==
+                                  o.customerName.toLowerCase()),
+                    ),
+              )
+              .map(
+                (o) => o.productCost * o.quantity + o.packingCost * o.quantity,
+              ),
+        );
     final adExpenses = sum(exps.map((e) => e.amount));
     final grossProfit = totalCod - productCost;
     final netProfit =
@@ -932,6 +942,63 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---- CRUD: parcels ----
+  void assignProductsToParcels() {
+    for (final parcel in parcels) {
+      Product? match;
+      final order = orders.where(
+        (o) =>
+            o.trackingNumber.trim().toLowerCase() ==
+                parcel.cn.trim().toLowerCase() &&
+            o.trackingNumber.trim().isNotEmpty,
+      );
+      if (order.isNotEmpty) {
+        final o = order.first;
+        parcel.productId = o.productId;
+        parcel.productName = o.productName;
+        parcel.productQuantity = o.quantity;
+        parcel.productCost = o.productCost;
+        parcel.packingCost = o.packingCost;
+        continue;
+      }
+      final ref = '${parcel.orderRef} ${parcel.rawStatus}'.toLowerCase();
+      for (final product in products) {
+        if ((product.sku.isNotEmpty &&
+                ref.contains(product.sku.toLowerCase())) ||
+            (product.name.isNotEmpty &&
+                ref.contains(product.name.toLowerCase()))) {
+          match = product;
+          break;
+        }
+      }
+      match ??= products.length == 1 ? products.first : null;
+      if (match == null) {
+        final priceMatches = products
+            .where(
+              (product) =>
+                  product.sellingPrice > 0 &&
+                  (parcel.codAmount - product.sellingPrice).abs() < 1,
+            )
+            .toList();
+        if (priceMatches.length == 1) match = priceMatches.first;
+      }
+      if (match == null) continue;
+      var qty = parcel.productQuantity < 1 ? 1 : parcel.productQuantity;
+      if (match.sellingPrice > 0 && parcel.codAmount > 0) {
+        final ratio = parcel.codAmount / match.sellingPrice;
+        if ((ratio - ratio.round()).abs() < 0.02 &&
+            ratio.round() >= 1 &&
+            ratio.round() <= 10) {
+          qty = ratio.round();
+        }
+      }
+      parcel.productId = match.id;
+      parcel.productName = match.name;
+      parcel.productQuantity = qty;
+      parcel.productCost = match.purchaseCost + match.otherExpenses;
+      parcel.packingCost = match.packingCost;
+    }
+  }
+
   Future<void> saveParcel(Parcel p) async {
     final i = parcels.indexWhere((e) => e.id == p.id);
     if (i >= 0) {
@@ -941,6 +1008,7 @@ class AppStore extends ChangeNotifier {
       parcels.add(p);
       _audit('Parcel added', 'CN ${p.cn} (${p.courier})');
     }
+    assignProductsToParcels();
     await persist();
   }
 
@@ -1295,6 +1363,7 @@ class AppStore extends ChangeNotifier {
       products.add(p);
       _audit('Product added', p.name);
     }
+    assignProductsToParcels();
     await persist();
   }
 
@@ -1634,7 +1703,12 @@ class AppStore extends ChangeNotifier {
     final settledParcelTotal = delivered
         .where((p) => p.paymentStatus == 'settled')
         .fold<double>(0, (a, p) => a + p.settlementAmount);
-    final received = max(paymentRecordsTotal, settledParcelTotal);
+    final manualReceived = payments
+        .where((p) => p.courier == courier && p.note == 'Manual received')
+        .fold<double>(0, (a, p) => a + p.amount);
+    final received =
+        max(paymentRecordsTotal - manualReceived, settledParcelTotal) +
+        manualReceived;
     final adj = adjustments
         .where((a) => a.courier == courier)
         .fold<double>(0, (a, x) => a + x.amount);
