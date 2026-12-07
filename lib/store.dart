@@ -700,7 +700,16 @@ class AppStore extends ChangeNotifier {
     double sum(Iterable<double> xs) => xs.fold(0.0, (a, b) => a + b);
     final deliveredParcels = ps.where((p) => p.status == 'delivered');
     final totalCod = sum(deliveredParcels.map((p) => p.codAmount));
-    final codReceived = sum(pays.map((p) => p.amount));
+    final paymentRecordsTotal = sum(pays.map((p) => p.amount));
+    final settledParcelTotal = sum(
+      deliveredParcels
+          .where((p) => p.paymentStatus == 'settled')
+          .map((p) => p.settlementAmount),
+    );
+    // Courier APIs may report either payment batches or settled amount per
+    // parcel. Use the larger verified total so the same money is not counted
+    // twice when both are available.
+    final codReceived = max(paymentRecordsTotal, settledParcelTotal);
     final courierCharges = sum(ps.map((p) => p.deliveryCharges));
     final returnCharges = sum(ps.map((p) => p.returnCharges));
     final tax =
@@ -729,7 +738,12 @@ class AppStore extends ChangeNotifier {
       pending: pending,
       totalCod: totalCod,
       codReceived: codReceived,
-      codPending: totalCod - codReceived,
+      codPending:
+          totalCod -
+          courierCharges -
+          returnCharges -
+          sum(ps.map((p) => p.tax)) -
+          codReceived,
       courierCharges: courierCharges,
       returnCharges: returnCharges,
       productCost: productCost,
@@ -1482,9 +1496,13 @@ class AppStore extends ChangeNotifier {
     final charges = ps.fold<double>(0, (a, p) => a + p.deliveryCharges);
     final other = ps.fold<double>(0, (a, p) => a + p.returnCharges + p.tax);
     final expectedNet = expectedCod - charges - other;
-    final received = payments
+    final paymentRecordsTotal = payments
         .where((p) => p.courier == courier)
         .fold<double>(0, (a, p) => a + p.amount);
+    final settledParcelTotal = delivered
+        .where((p) => p.paymentStatus == 'settled')
+        .fold<double>(0, (a, p) => a + p.settlementAmount);
+    final received = max(paymentRecordsTotal, settledParcelTotal);
     final adj = adjustments
         .where((a) => a.courier == courier)
         .fold<double>(0, (a, x) => a + x.amount);

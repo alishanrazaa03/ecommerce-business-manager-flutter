@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/couriers.dart';
 import 'screens/dashboard.dart';
 import 'screens/login.dart';
+import 'screens/notifications.dart';
 import 'screens/orders.dart';
 import 'screens/payments.dart';
 import 'screens/products.dart';
@@ -173,7 +174,7 @@ class _HomeShellState extends State<HomeShell> {
               actions: [
                 IconButton(
                   icon: const Icon(Icons.notifications_outlined),
-                  tooltip: 'Alerts',
+                  tooltip: 'Notifications',
                   onPressed: () => _showAlerts(context),
                 ),
               ],
@@ -202,42 +203,13 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _showAlerts(BuildContext context) {
-    final alerts = widget.store.alerts;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Alerts'),
-        content: alerts.isEmpty
-            ? const Text('No alerts right now. Everything looks good.')
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: alerts
-                    .map(
-                      (a) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.warning_amber,
-                              color: AppColors.warning,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(a)),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _SubPage(
+          title: 'Notifications',
+          child: NotificationsScreen(store: widget.store),
+        ),
       ),
     );
   }
@@ -303,6 +275,25 @@ class MoreScreen extends StatelessWidget {
           ),
         ),
         const SectionTitle('Manage'),
+        _moreTile(
+          context,
+          Icons.notifications_outlined,
+          'Notifications',
+          store.alerts.isEmpty
+              ? 'No notifications right now'
+              : '${store.alerts.length} notification(s)',
+          () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _SubPage(
+                  title: 'Notifications',
+                  child: NotificationsScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
         _moreTile(
           context,
           Icons.local_shipping,
@@ -446,7 +437,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Center(
           child: Text(
-            'Ecom Audit v1.1.1',
+            'Ecom Audit v1.1.2',
             style: TextStyle(
               color: Theme.of(context).brightness == Brightness.dark
                   ? Colors.white60
@@ -627,7 +618,7 @@ class _ProfileDrawer extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Ecom Audit v1.1.1',
+              'Ecom Audit v1.1.2',
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? Colors.white60

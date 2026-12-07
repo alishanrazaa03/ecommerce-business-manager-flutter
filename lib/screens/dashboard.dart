@@ -44,7 +44,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context, _) {
         final st = store.stats;
         final sr = store.profitSeries();
-        final al = store.alerts;
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
@@ -147,26 +146,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-            if (al.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final a in al)
-                Card(
-                  color: const Color(0xFFFFF4E5),
-                  child: ListTile(
-                    leading: const Icon(
-                      Icons.warning_amber,
-                      color: AppColors.warning,
-                    ),
-                    title: Text(
-                      a,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.cardText,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
             const SectionTitle('Business Overview'),
             GridView.count(
               crossAxisCount: 2,
@@ -209,7 +188,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   backgroundColor: const Color(0xFFFFEDE0),
                 ),
                 StatCard(
-                  label: 'COD Received',
+                  label: 'Payment Received',
                   value: money(st.codReceived, store.settings.currency),
                   icon: Icons.account_balance_wallet,
                   valueColor: AppColors.success,
@@ -221,7 +200,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icons.local_shipping,
                 ),
                 StatCard(
-                  label: 'COD Pending',
+                  label: 'Payment Remaining',
                   value: money(st.codPending, store.settings.currency),
                   icon: Icons.pending_actions,
                   valueColor: st.codPending > 0

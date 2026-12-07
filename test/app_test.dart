@@ -253,6 +253,43 @@ void main() {
       expect(audit.outstanding, 3600);
       expect(store.deliveredNotSettled.length, 2);
     });
+
+    test('auto settled parcel payment counts as received', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final store = AppStore(prefs);
+      store.parcels = [
+        Parcel(
+          id: 'p1',
+          cn: 'CN1',
+          courier: 'TCS',
+          bookingDate: '2026-12-01',
+          status: 'delivered',
+          codAmount: 3000,
+          deliveryCharges: 250,
+          tax: 50,
+          paymentStatus: 'settled',
+          settlementAmount: 2700,
+        ),
+        Parcel(
+          id: 'p2',
+          cn: 'CN2',
+          courier: 'TCS',
+          bookingDate: '2026-12-01',
+          status: 'delivered',
+          codAmount: 2000,
+          deliveryCharges: 250,
+          tax: 50,
+          paymentStatus: 'pending',
+        ),
+      ];
+      final audit = store.auditFor('TCS');
+      expect(audit.expectedNet, 4400);
+      expect(audit.received, 2700);
+      expect(audit.outstanding, 1700);
+      expect(store.stats.codReceived, 2700);
+      expect(store.stats.codPending, 1700);
+    });
   });
 
   group('CSV import', () {

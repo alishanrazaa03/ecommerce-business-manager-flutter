@@ -418,7 +418,7 @@ class _CourierCardState extends State<_CourierCard> {
                   ),
                 ),
                 Text(
-                  'Outstanding: ${money(audit.outstanding)}',
+                  'Remaining: ${money(audit.outstanding)}',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

@@ -219,9 +219,9 @@ class _PaymentsScreenState extends State<PaymentsScreen>
                 MoneyRow('Delivery charges', -audit.deliveryCharges),
                 MoneyRow('Other deductions', -audit.otherDeductions),
                 MoneyRow('Expected Net Payment', audit.expectedNet, bold: true),
-                MoneyRow('Received Payment', audit.received),
+                MoneyRow('Payment Received in Account', audit.received),
                 MoneyRow(
-                  'Outstanding Balance',
+                  'Remaining with Courier',
                   audit.outstanding,
                   bold: true,
                   valueColor: audit.outstanding > 0
