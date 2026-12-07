@@ -455,7 +455,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Center(
           child: Text(
-            'Ecom Audit v1.3.2',
+            'Ecom Audit v1.3.3',
             style: TextStyle(
               color: Theme.of(context).brightness == Brightness.dark
                   ? Colors.white60
@@ -636,7 +636,7 @@ class _ProfileDrawer extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Ecom Audit v1.3.2',
+              'Ecom Audit v1.3.3',
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? Colors.white60

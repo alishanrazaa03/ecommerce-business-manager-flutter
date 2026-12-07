@@ -28,13 +28,15 @@ class DashboardDetailScreen extends StatelessWidget {
       'returned' => all.where((p) => p.status == 'returned').toList(),
       'pending' => all.where((p) => p.status == 'booked').toList(),
       'in_transit' => all.where((p) => p.status == 'in_transit').toList(),
-      'total_cod' => all.where((p) => p.status == 'delivered').toList(),
+      'total_cod' => all,
       'payment_received' =>
         all
             .where(
               (p) =>
-                  p.status == 'delivered' &&
-                  (p.paymentStatus == 'settled' || p.settlementAmount > 0),
+                  (p.status == 'delivered' &&
+                      (p.paymentStatus == 'settled' ||
+                          p.settlementAmount > 0)) ||
+                  p.status == 'returned',
             )
             .toList(),
       'payment_remaining' =>
@@ -141,6 +143,13 @@ class DashboardDetailScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    saveTextFile('ecom-audit-parcels.csv', store.parcelsCsv()),
+                icon: const Icon(Icons.table_view),
+                label: const Text('Download Excel Sheet (CSV)'),
+              ),
               if (mode == 'payment_received' ||
                   mode == 'payment_remaining') ...[
                 const SizedBox(height: 12),
@@ -154,7 +163,7 @@ class DashboardDetailScreen extends StatelessWidget {
                   label: Text(
                     mode == 'payment_received'
                         ? 'Add Manual Payment Received'
-                        : 'Remove Pending Amount',
+                        : 'Edit Pending Amount',
                   ),
                 ),
               ],
@@ -212,7 +221,7 @@ class DashboardDetailScreen extends StatelessWidget {
                   ),
               ],
               if (mode == 'payment_remaining') ...[
-                const SectionTitle('Manual Pending Removals'),
+                const SectionTitle('Pending Amount Edits'),
                 for (final adjustment in store.adjustments)
                   Card(
                     child: ListTile(
@@ -614,13 +623,13 @@ class DashboardDetailScreen extends StatelessWidget {
 
   Future<void> _removePending(BuildContext context) async {
     final amount = TextEditingController();
-    final reason = TextEditingController(text: 'Manual pending removal');
+    final reason = TextEditingController(text: 'Pending amount edit');
     var courier = store.courierFilter == 'All' ? 'TCS' : store.courierFilter;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Remove Pending Amount'),
+          title: const Text('Edit Pending Amount'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -636,7 +645,7 @@ class DashboardDetailScreen extends StatelessWidget {
                 controller: amount,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Amount to remove from pending (PKR)',
+                  labelText: 'Correct pending amount (PKR)',
                 ),
               ),
               TextField(
@@ -659,8 +668,8 @@ class DashboardDetailScreen extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    final value = double.tryParse(amount.text) ?? 0;
-    if (value <= 0) return;
+    final desired = double.tryParse(amount.text) ?? 0;
+    final value = store.stats.codPending - desired;
     await store.saveAdjustment(
       Adjustment(
         id: uid(),
@@ -704,7 +713,7 @@ class DashboardDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'CN: ${p.cn}${p.orderRef.isEmpty ? '' : ' • Order: ${p.orderRef}'}',
+              'CN: ${p.cn}${p.orderRef.isEmpty ? '' : ' • Order ID / Source: ${p.orderRef}'}',
               style: const TextStyle(color: AppColors.cardMuted),
             ),
             Text(
@@ -716,7 +725,10 @@ class DashboardDetailScreen extends StatelessWidget {
             ),
             if (p.phone.isNotEmpty || p.city.isNotEmpty)
               Text(
-                [p.phone, p.city].where((e) => e.isNotEmpty).join(' • '),
+                [
+                  if (p.phone.isNotEmpty) 'Phone: ${p.phone}',
+                  p.city,
+                ].join(' • '),
                 style: const TextStyle(color: AppColors.cardMuted),
               ),
             if (p.address.isNotEmpty)

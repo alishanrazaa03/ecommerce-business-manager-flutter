@@ -1879,6 +1879,14 @@ class AppStore extends ChangeNotifier {
         'delivery_date',
         'return_date',
         'payment_status',
+        'net_payable',
+        'settlement_received',
+        'settlement_date',
+        'settlement_reference',
+        'product_name',
+        'product_quantity',
+        'product_cost',
+        'packing_cost',
       ],
       ...parcels.map(
         (p) => [
@@ -1898,6 +1906,18 @@ class AppStore extends ChangeNotifier {
           p.deliveryDate ?? '',
           p.returnDate ?? '',
           p.paymentStatus,
+          ((p.status == 'delivered' ? p.codAmount : 0) -
+                  p.deliveryCharges -
+                  p.returnCharges -
+                  p.tax)
+              .toStringAsFixed(0),
+          p.settlementAmount.toStringAsFixed(0),
+          p.settlementDate ?? '',
+          p.settlementReference,
+          p.productName,
+          '${p.productQuantity}',
+          p.productCost.toStringAsFixed(0),
+          p.packingCost.toStringAsFixed(0),
         ],
       ),
     ];
