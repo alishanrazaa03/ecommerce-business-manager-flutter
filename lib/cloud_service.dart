@@ -262,15 +262,16 @@ class SupabaseCloudService {
     }
   }
 
-  Future<void> checkPassword({
+  Future<CloudSession> checkPassword({
     required String email,
     required String password,
   }) async {
-    await _request(
+    final data = await _request(
       'POST',
       '/auth/v1/token?grant_type=password',
       body: {'email': email.trim().toLowerCase(), 'password': password},
     );
+    return _sessionFrom(data);
   }
 
   Future<String?> emailForUsername(String username) async {
@@ -339,6 +340,75 @@ class SupabaseCloudService {
     final session = _sessionFrom(data, fallbackName: name);
     await saveSession(session);
     return session;
+  }
+
+  Future<bool> isAdmin(CloudSession session) async {
+    final data = await _request(
+      'POST',
+      '/rest/v1/rpc/is_admin',
+      accessToken: session.accessToken,
+      body: {},
+    );
+    return data == true;
+  }
+
+  Future<List<Map<String, dynamic>>> adminListUsers(
+    CloudSession session,
+  ) async {
+    final data = await _request(
+      'POST',
+      '/rest/v1/rpc/admin_list_users',
+      accessToken: session.accessToken,
+      body: {},
+    );
+    if (data is List) {
+      return data
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
+    }
+    return [];
+  }
+
+  Future<void> adminSetSubscription(
+    CloudSession session, {
+    required String userId,
+    required String plan,
+    required String status,
+    required int days,
+  }) async {
+    await _request(
+      'POST',
+      '/rest/v1/rpc/admin_set_subscription',
+      accessToken: session.accessToken,
+      body: {
+        'p_user_id': userId,
+        'p_plan': plan,
+        'p_status': status,
+        'p_days': days,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>?> mySubscription(CloudSession session) async {
+    final data = await _request(
+      'GET',
+      '/rest/v1/subscriptions?select=plan,status,expires_at&user_id=eq.${session.userId}',
+      accessToken: session.accessToken,
+    );
+    if (data is List && data.isNotEmpty && data.first is Map) {
+      return (data.first as Map).cast<String, dynamic>();
+    }
+    return null;
+  }
+
+  Future<void> requestSubscription(CloudSession session, String plan) async {
+    await _request(
+      'POST',
+      '/rest/v1/rpc/request_subscription',
+      accessToken: session.accessToken,
+      body: {'p_plan': plan},
+    );
   }
 
   Future<void> updatePassword(CloudSession session, String password) async {

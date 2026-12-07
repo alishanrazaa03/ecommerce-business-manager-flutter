@@ -41,14 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _signUp = !widget.store.cloudConfigured && !widget.store.hasAccount;
-    _email = TextEditingController(text: widget.store.currentUserEmail);
-    _name.text = widget.store.currentUserName;
-    _businessName.text = widget.store.settings.businessName;
-    _phone.text = widget.store.settings.phone;
-    _username.text = widget.store.settings.username;
-    _identifier.text = widget.store.settings.username.isNotEmpty
-        ? widget.store.settings.username
-        : widget.store.currentUserEmail;
+    _email = TextEditingController();
   }
 
   @override
@@ -90,6 +83,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 password: _password.text,
               );
         if (!mounted) return;
+        if (error == null && !widget.store.cloudOtpRequired) {
+          setState(() => _busy = false);
+          widget.onAuthenticated();
+          return;
+        }
         setState(() {
           _busy = false;
           _otpSent = error == null;

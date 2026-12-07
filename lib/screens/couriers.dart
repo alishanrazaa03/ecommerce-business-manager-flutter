@@ -162,7 +162,7 @@ class _CouriersScreenState extends State<CouriersScreen> {
                     ),
                     SizedBox(height: 8),
                     Text(
-                      'Credentials are stored only on this device and sent only to the selected courier. PostEx, Leopards and M&P can import parcels from the courier account; TCS can too with eCom credentials. Other couriers update CNs added manually, by bulk paste or CSV upload. Delivered never automatically means paid.',
+                      'Credentials are stored only on this device and sent only to the selected courier. PostEx, Leopards and M&P can import parcels from the courier account; TCS can too with ENVIO bearer token + username + password + account/customer number. Other couriers update CNs added manually, by bulk paste or CSV upload. Delivered never automatically means paid.',
                       style: TextStyle(color: AppColors.cardMuted),
                     ),
                   ],
@@ -503,8 +503,13 @@ class _CourierCardState extends State<_CourierCard> {
       case 'TCS':
         return [
           AppTextField(
+            controller: _apiKey,
+            label: 'ENVIO Bearer Token (Get Bearer Token)',
+            obscure: true,
+          ),
+          AppTextField(
             controller: _clientId,
-            label: 'Client ID (X-IBM-Client-Id)',
+            label: 'Tracking Client ID (optional)',
             obscure: true,
           ),
           AppTextField(
@@ -512,18 +517,19 @@ class _CourierCardState extends State<_CourierCard> {
             label: 'Custom Tracking Endpoint (optional)',
             hint: 'https://…/{cn}',
           ),
-          AppTextField(
-            controller: _username,
-            label: 'TCS eCom Username (full history)',
-          ),
+          AppTextField(controller: _username, label: 'ENVIO Username'),
           AppTextField(
             controller: _password,
-            label: 'TCS eCom Password (full history)',
+            label: 'ENVIO Password',
             obscure: true,
           ),
           AppTextField(
             controller: _account,
-            label: 'TCS Customer Number (full history)',
+            label: 'TCS Account / Customer Number',
+          ),
+          AppTextField(
+            controller: _locationId,
+            label: 'Cost Center Code (optional)',
           ),
           DateField(
             controller: _syncFrom,

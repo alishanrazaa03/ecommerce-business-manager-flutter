@@ -171,6 +171,7 @@ class AppStore extends ChangeNotifier {
   String cloudStatus = '';
   String pendingCloudEmail = '';
   String pendingCloudUsername = '';
+  bool cloudOtpRequired = true;
   bool cloudSyncing = false;
   Timer? _cloudUploadTimer;
   bool _applyingCloudData = false;
@@ -345,6 +346,10 @@ class AppStore extends ChangeNotifier {
     if (!cloud.configured) return;
     cloudSession = await cloud.restoreSession();
     if (cloudSession != null) {
+      await prefs.setString(
+        'otp_verified_${cloudSession!.email.toLowerCase()}',
+        dateKey(DateTime.now()),
+      );
       settings.ownerName = cloudSession!.name.isEmpty
           ? settings.ownerName
           : cloudSession!.name;
@@ -418,7 +423,23 @@ class AppStore extends ChangeNotifier {
         if (found == null) return 'Username or password is incorrect.';
         email = found.toLowerCase();
       }
-      await cloud.checkPassword(email: email, password: password);
+      final session = await cloud.checkPassword(
+        email: email,
+        password: password,
+      );
+      pendingCloudEmail = email;
+      pendingCloudUsername = username;
+      if (prefs.getString('otp_verified_$email') == dateKey(DateTime.now())) {
+        cloudSession = session;
+        await cloud.saveSession(session);
+        settings.email = email;
+        if (username.isNotEmpty) settings.username = username;
+        cloudOtpRequired = false;
+        await syncCloudNow(downloadFirst: true, silent: true);
+        notifyListeners();
+        return null;
+      }
+      cloudOtpRequired = true;
       await cloud.sendEmailOtp(
         name: '',
         email: email,
@@ -479,6 +500,10 @@ class AppStore extends ChangeNotifier {
         name: settings.ownerName,
         email: pendingCloudEmail,
         code: code,
+      );
+      await prefs.setString(
+        'otp_verified_${cloudSession!.email.toLowerCase()}',
+        dateKey(DateTime.now()),
       );
       await cloud.updatePassword(cloudSession!, newPassword);
       settings.email = cloudSession!.email;
@@ -551,6 +576,55 @@ class AppStore extends ChangeNotifier {
       return null;
     } catch (e) {
       cloudSession = null;
+      return e.toString();
+    }
+  }
+
+  Future<bool> checkAdmin() async {
+    if (cloudSession == null) return false;
+    try {
+      return await cloud.isAdmin(cloudSession!);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> adminUsers() async {
+    if (cloudSession == null) return [];
+    return cloud.adminListUsers(cloudSession!);
+  }
+
+  Future<void> adminSetSubscription(
+    String userId,
+    String plan,
+    String status,
+    int days,
+  ) async {
+    if (cloudSession == null) return;
+    await cloud.adminSetSubscription(
+      cloudSession!,
+      userId: userId,
+      plan: plan,
+      status: status,
+      days: days,
+    );
+  }
+
+  Future<Map<String, dynamic>?> mySubscription() async {
+    if (cloudSession == null) return null;
+    try {
+      return await cloud.mySubscription(cloudSession!);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> requestSubscription(String plan) async {
+    if (cloudSession == null) return 'Please login first.';
+    try {
+      await cloud.requestSubscription(cloudSession!, plan);
+      return null;
+    } catch (e) {
       return e.toString();
     }
   }
@@ -744,18 +818,8 @@ class AppStore extends ChangeNotifier {
     int count(String s) => ps.where((p) => p.status == s).length;
     final delivered = count('delivered');
     final returned = count('returned');
-    final inTransit = ps
-        .where(
-          (p) =>
-              p.status == 'in_transit' ||
-              p.status == 'out_for_delivery' ||
-              p.status == 'picked_up' ||
-              p.status == 'return_in_transit',
-        )
-        .length;
-    final pending = ps
-        .where((p) => p.status == 'booked' || p.status == 'delivery_attempted')
-        .length;
+    final inTransit = count('in_transit');
+    final pending = count('booked');
 
     double sum(Iterable<double> xs) => xs.fold(0.0, (a, b) => a + b);
     final deliveredParcels = ps.where((p) => p.status == 'delivered');
@@ -1529,6 +1593,14 @@ class AppStore extends ChangeNotifier {
     }
     if (update.settled == true) {
       parcel.paymentStatus = 'settled';
+      if (parcel.settlementAmount == 0 && parcel.codAmount > 0) {
+        final net =
+            parcel.codAmount -
+            parcel.deliveryCharges -
+            parcel.returnCharges -
+            parcel.tax;
+        parcel.settlementAmount = net > 0 ? net : 0;
+      }
     } else if (update.settled == false && parcel.paymentStatus != 'settled') {
       parcel.paymentStatus = 'pending';
     }

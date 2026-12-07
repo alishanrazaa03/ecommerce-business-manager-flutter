@@ -7,6 +7,7 @@ import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'products.dart';
 
 class DashboardDetailScreen extends StatelessWidget {
   final AppStore store;
@@ -155,6 +156,28 @@ class DashboardDetailScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (mode == 'ad_expenses' || mode == 'product_cost') ...[
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () => mode == 'ad_expenses'
+                      ? _addExpense(context)
+                      : Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => Scaffold(
+                              appBar: AppBar(title: const Text('Products')),
+                              body: ProductsScreen(store: store),
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.add),
+                  label: Text(
+                    mode == 'ad_expenses'
+                        ? 'Add Ad Expense'
+                        : 'Add Product / Product Cost',
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               if (mode == 'product_cost')
                 if (orders.isEmpty)
@@ -304,8 +327,8 @@ class DashboardDetailScreen extends StatelessWidget {
             MoneyRow('Delivery charges', -p.deliveryCharges),
             MoneyRow('Return charges', -p.returnCharges),
             MoneyRow('Tax', -p.tax),
-            MoneyRow('Net payable', net, bold: true),
-            MoneyRow('Settlement received', p.settlementAmount),
+            MoneyRow('Amount pending / net payable', net, bold: true),
+            MoneyRow('Amount received in account', p.settlementAmount),
             Text(
               'Payment: ${p.paymentStatus}'
               '${p.settlementDate == null ? '' : ' • ${p.settlementDate}'}'
@@ -316,5 +339,59 @@ class DashboardDetailScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+extension _AddExpense on DashboardDetailScreen {
+  Future<void> _addExpense(BuildContext context) async {
+    final amount = TextEditingController();
+    final note = TextEditingController();
+    var type = 'Meta';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Add Ad Expense'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: type,
+                decoration: const InputDecoration(labelText: 'Platform'),
+                items: const ['Meta', 'Instagram', 'TikTok', 'Google', 'Other']
+                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                    .toList(),
+                onChanged: (v) => setState(() => type = v ?? 'Meta'),
+              ),
+              TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Amount'),
+              ),
+              TextField(
+                controller: note,
+                decoration: const InputDecoration(labelText: 'Note'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final value = double.tryParse(amount.text.trim()) ?? 0;
+    if (ok == true && value > 0) {
+      await store.saveExpense(
+        Expense(id: uid(), type: type, amount: value, note: note.text.trim()),
+      );
+    }
   }
 }

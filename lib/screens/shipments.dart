@@ -64,10 +64,13 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
         }
         final filters = [
           'All',
-          'delivered',
-          'returned',
-          'in_transit',
           'booked',
+          'in_transit',
+          'out_for_delivery',
+          'delivery_attempted',
+          'delivered',
+          'return_in_transit',
+          'returned',
           'Stuck',
         ];
         return Scaffold(

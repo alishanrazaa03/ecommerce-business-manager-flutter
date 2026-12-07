@@ -196,8 +196,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   backgroundColor: const Color(0xFFFDECEA),
                 ),
                 StatCard(
-                  label: 'Pending',
-                  onTap: () => _openDetail(context, 'Pending', 'pending'),
+                  label: 'Booked Parcels',
+                  onTap: () => _openDetail(context, 'Booked Parcels', 'booked'),
                   value: '${st.pending}',
                   icon: Icons.hourglass_empty,
                   backgroundColor: const Color(0xFFFFF4E5),
@@ -357,7 +357,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '$del / $total delivered',
+                                      '$del / $total delivered • ${(pct * 100).toStringAsFixed(1)}% delivery ratio',
                                       style: const TextStyle(
                                         color: AppColors.cardMuted,
                                         fontSize: 12,

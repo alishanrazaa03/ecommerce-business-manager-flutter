@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/admin.dart';
 import 'screens/couriers.dart';
 import 'screens/dashboard.dart';
 import 'screens/login.dart';
@@ -277,6 +278,46 @@ class MoreScreen extends StatelessWidget {
         const SectionTitle('Manage'),
         _moreTile(
           context,
+          Icons.card_membership,
+          'Subscription',
+          'Plan, status and renewal request',
+          () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _SubPage(
+                  title: 'Subscription',
+                  child: SubscriptionScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        FutureBuilder<bool>(
+          future: store.checkAdmin(),
+          builder: (context, snap) {
+            if (snap.data != true) return const SizedBox.shrink();
+            return _moreTile(
+              context,
+              Icons.admin_panel_settings,
+              'Admin Panel',
+              'Users and subscription control',
+              () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => _SubPage(
+                      title: 'Admin Panel',
+                      child: AdminPanelScreen(store: store),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+        _moreTile(
+          context,
           Icons.notifications_outlined,
           'Notifications',
           store.alerts.isEmpty
@@ -437,7 +478,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Center(
           child: Text(
-            'Ecom Audit v1.2.0',
+            'Ecom Audit v1.3.0',
             style: TextStyle(
               color: Theme.of(context).brightness == Brightness.dark
                   ? Colors.white60
@@ -618,7 +659,7 @@ class _ProfileDrawer extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Ecom Audit v1.2.0',
+              'Ecom Audit v1.3.0',
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? Colors.white60

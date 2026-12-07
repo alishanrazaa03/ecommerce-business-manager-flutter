@@ -839,6 +839,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Welcome Back'), findsOneWidget);
       final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'test@example.com');
       await tester.enterText(fields.at(1), 'wrong-password');
       await tester.tap(find.text('Login'));
       await tester.pumpAndSettle();

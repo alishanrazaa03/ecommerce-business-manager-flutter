@@ -76,10 +76,14 @@ String normalizeStatus(String raw) {
   if (s.contains('return to origin') ||
       s.contains('return to shipper') ||
       s.contains('return to vendor') ||
+      s.contains('returned to origin') ||
+      s.contains('rto delivered') ||
       s == 'returned' ||
-      s.contains('returned') ||
-      s.contains('rto')) {
+      s.contains('returned')) {
     return 'returned';
+  }
+  if (s.contains('return') || s.contains('rto')) {
+    return 'return_in_transit';
   }
   if (s.contains('out for delivery') ||
       s.contains('package on route') ||
@@ -717,7 +721,7 @@ class CourierConnection {
   String get credentialHint {
     switch (courier) {
       case 'TCS':
-        return 'For full TCS history fill Client ID + eCom username + eCom password + customer number.';
+        return 'For full TCS history fill ENVIO bearer token + ENVIO username + ENVIO password + account/customer number.';
       case 'PostEx':
         return 'PostEx merchant API token required.';
       case 'Leopards':
