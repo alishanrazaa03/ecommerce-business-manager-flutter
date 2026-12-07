@@ -1,11 +1,11 @@
 name: Build APK
 
 # Builds the Flutter release APK on every push (and on manual dispatch).
-# The repo stores text sources only: the two binary template files
-# (android/gradle/wrapper/gradle-wrapper.jar and the 5 mipmap
-# ic_launcher.png files) are restored in the "Restore binary template
-# files" step below, because the upload route used for this repo is
-# text-only.
+# The custom mipmap ic_launcher.png files are committed in the repo;
+# the binary android/gradle/wrapper/gradle-wrapper.jar is restored
+# in the "Restore binary template files" step below (cp -n keeps the
+# committed launcher icons; template icons are only a fallback).
+#
 permissions:
   contents: write
 on  :
@@ -36,7 +36,7 @@ jobs:
           SDK_DIR=$(dirname $(dirname $(which flutter)))
           for d in hdpi mdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "android/app/src/main/res/mipmap-$d"
-            cp "$SDK_DIR/packages/flutter_tools/templates/app/android.tmpl/app/src/main/res/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+            cp -n "$SDK_DIR/packages/flutter_tools/templates/app/android.tmpl/app/src/main/res/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
           done
           ls -la android/gradle/wrapper/gradle-wrapper.jar android/app/src/main/res/mipmap-hdpi/ic_launcher.png
 
@@ -67,6 +67,6 @@ jobs:
       - name: Publish APK as GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.7
-          name: Ecom Audit v1.3.7 APK
+          tag_name: v1.3.8
+          name: Ecom Audit v1.3.8 APK
           files: build/app/outputs/flutter-apk/app-release.apk
