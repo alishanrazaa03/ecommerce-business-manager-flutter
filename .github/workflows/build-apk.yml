@@ -67,6 +67,6 @@ jobs:
       - name: Publish APK as GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.3
-          name: Ecom Audit v1.3.3 APK
+          tag_name: v1.3.4
+          name: Ecom Audit v1.3.4 APK
           files: build/app/outputs/flutter-apk/app-release.apk
