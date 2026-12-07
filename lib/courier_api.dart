@@ -205,10 +205,10 @@ class CourierApiService {
           if (result.errors.isNotEmpty && result.updates.isEmpty) {
             throw CourierApiException(result.errors.first);
           }
-          return 'OK — TCS eCom account history fetched (${result.updates.length} parcel(s) found).';
+          return 'OK — TCS ENVIO account history fetched (${result.updates.length} parcel(s) found).';
         }
         if (sampleCn == null || sampleCn.trim().isEmpty) {
-          return 'Client ID saved. For full account history also fill TCS eCom username, password and customer number, then Sync Now.';
+          return 'TCS details saved. For full account history fill ENVIO bearer token, username, password and account/customer number, then Sync Now.';
         }
         final result = await fetch(conn, [
           _sampleParcel(conn.courier, sampleCn),
@@ -587,6 +587,14 @@ class CourierApiService {
           add(
             existing.copyWith(
               settled: _paymentSettled(map) ?? existing.settled,
+              settlementAmount: _amount(map, const [
+                'invoice_cheque_amount',
+                'payment_amount',
+                'paid_amount',
+                'amount_paid',
+                'net_amount',
+                'settlement_amount',
+              ]),
               settlementDate: _dateString(map, const ['invoice_cheque_date']),
               settlementReference: _string(map, const ['invoice_cheque_no']),
             ),
@@ -925,7 +933,13 @@ class CourierApiService {
               'todate': dateKey(end),
               'accesstoken': accessToken,
             });
-            final r = await _get(uri, const {}, conn);
+            final r = await _get(
+              uri,
+              conn.apiKey.trim().isEmpty
+                  ? const {}
+                  : {'Authorization': 'Bearer ${conn.apiKey.trim()}'},
+              conn,
+            );
             _ensureOk(r, conn, 'TCS eCom');
             for (final map in _candidateMaps(_decode(r.body))) {
               final cn = _string(map, const [
