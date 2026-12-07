@@ -25,7 +25,12 @@ class DashboardDetailScreen extends StatelessWidget {
       ..sort((a, b) => b.bookingDate.compareTo(a.bookingDate));
     return switch (mode) {
       'delivered' => all.where((p) => p.status == 'delivered').toList(),
-      'returned' => all.where((p) => p.status == 'returned' || p.status == 'return_in_transit').toList(),
+      'returned' =>
+        all
+            .where(
+              (p) => p.status == 'returned' || p.status == 'return_in_transit',
+            )
+            .toList(),
       'pending' => all.where((p) => p.status == 'booked').toList(),
       'in_transit' => all.where((p) => p.status == 'in_transit').toList(),
       'total_cod' => all,
@@ -129,7 +134,7 @@ class DashboardDetailScreen extends StatelessWidget {
                         ),
                         MoneyRow(
                           'Settlement received',
-                          _sum(parcels, (p) => p.settlementAmount),
+                          _sum(parcels, store.parcelNetReceived),
                         ),
                       ],
                       if (mode == 'net_profit') ...[
@@ -753,7 +758,7 @@ class DashboardDetailScreen extends StatelessWidget {
             MoneyRow('Return charges', -p.returnCharges),
             MoneyRow('Tax', -p.tax),
             MoneyRow('Amount pending / net payable', net, bold: true),
-            MoneyRow('Amount received in account', p.settlementAmount),
+            MoneyRow('Amount received in account', store.parcelNetReceived(p)),
             Text(
               'Payment: ${p.paymentStatus}'
               '${p.settlementDate == null ? '' : ' • ${p.settlementDate}'}'

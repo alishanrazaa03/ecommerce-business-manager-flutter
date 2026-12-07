@@ -286,6 +286,7 @@ class AppStore extends ChangeNotifier {
   }
 
   Future<void> persist() async {
+    assignProductsToParcels();
     await _save();
     notifyListeners();
     _scheduleCloudUpload();
@@ -783,6 +784,20 @@ class AppStore extends ChangeNotifier {
   List<Expense> get filteredExpenses =>
       expenses.where((e) => activeDateFilter.includes(e.date)).toList();
 
+  double parcelNetReceived(Parcel p) {
+    if (p.settlementAmount <= 0) return 0;
+    final tax = p.tax > 0
+        ? p.tax
+        : (p.deliveryCharges + p.returnCharges) * 0.05;
+    final net = p.codAmount - p.deliveryCharges - p.returnCharges - tax;
+    // TCS payment log may report gross settled COD. Exact account amount is
+    // gross minus courier charges and 5% tax.
+    if (p.settlementAmount >= p.codAmount - 1) {
+      return net > 0 ? net : 0;
+    }
+    return p.settlementAmount;
+  }
+
   // ---- dashboard stats ----
   DashboardStats get stats {
     final ps = filteredParcels;
@@ -811,7 +826,7 @@ class AppStore extends ChangeNotifier {
     final settledParcelTotal = sum(
       deliveredParcels
           .where((p) => p.paymentStatus == 'settled')
-          .map((p) => p.settlementAmount),
+          .map(parcelNetReceived),
     );
     // Courier APIs may report either payment batches or settled amount per
     // parcel. Use the larger verified total so the same money is not counted
@@ -977,12 +992,14 @@ class AppStore extends ChangeNotifier {
         parcel.packingCost = o.packingCost;
         continue;
       }
-      final ref = '${parcel.orderRef} ${parcel.rawStatus}'.toLowerCase();
+      String norm(String value) =>
+          value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+      final ref = norm('${parcel.orderRef} ${parcel.rawStatus}');
       for (final product in products) {
-        if ((product.sku.isNotEmpty &&
-                ref.contains(product.sku.toLowerCase())) ||
-            (product.name.isNotEmpty &&
-                ref.contains(product.name.toLowerCase()))) {
+        final sku = norm(product.sku);
+        final name = norm(product.name);
+        if ((sku.isNotEmpty && ref.contains(sku)) ||
+            (name.isNotEmpty && ref.contains(name))) {
           match = product;
           break;
         }
@@ -1741,7 +1758,7 @@ class AppStore extends ChangeNotifier {
         .fold<double>(0, (a, p) => a + p.amount);
     final settledParcelTotal = delivered
         .where((p) => p.paymentStatus == 'settled')
-        .fold<double>(0, (a, p) => a + p.settlementAmount);
+        .fold<double>(0, (a, p) => a + parcelNetReceived(p));
     final manualReceived = payments
         .where((p) => p.courier == courier && p.note == 'Manual received')
         .fold<double>(0, (a, p) => a + p.amount);
