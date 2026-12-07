@@ -180,8 +180,120 @@ class DashboardDetailScreen extends StatelessWidget {
                   ),
                 ),
               ],
+              if (mode == 'payment_received') ...[
+                const SectionTitle('Manual Payments Received'),
+                for (final payment in store.payments.where(
+                  (p) => p.note == 'Manual received',
+                ))
+                  Card(
+                    child: ListTile(
+                      title: Text(
+                        '${payment.courier} — ${money(payment.amount, currency)}',
+                      ),
+                      subtitle: Text(payment.date),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit),
+                            onPressed: () =>
+                                _editManualPayment(context, payment),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete,
+                              color: AppColors.danger,
+                            ),
+                            onPressed: () => store.deletePayment(payment.id),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+              if (mode == 'payment_remaining') ...[
+                const SectionTitle('Manual Pending Removals'),
+                for (final adjustment in store.adjustments)
+                  Card(
+                    child: ListTile(
+                      title: Text(
+                        '${adjustment.courier} — ${money(adjustment.amount, currency)}',
+                      ),
+                      subtitle: Text(
+                        '${adjustment.date} • ${adjustment.reason}',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit),
+                            onPressed: () =>
+                                _editAdjustment(context, adjustment),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete,
+                              color: AppColors.danger,
+                            ),
+                            onPressed: () =>
+                                store.deleteAdjustment(adjustment.id),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 14),
-              if (mode == 'product_cost')
+              if (mode == 'product_cost') ...[
+                ElevatedButton.icon(
+                  onPressed: () => _addManualProductCost(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Manual Product + Packaging Cost'),
+                ),
+                const SectionTitle('Added Products'),
+                if (store.products.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('No products added yet.'),
+                    ),
+                  )
+                else
+                  for (final product in store.products)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        title: Text(product.name),
+                        subtitle: Text(
+                          'SKU: ${product.sku} • Cost: ${money(product.totalCost, currency)} • Prices: ${product.allSellingPrices.map((e) => money(e, currency)).join(', ')}',
+                        ),
+                      ),
+                    ),
+                const SectionTitle('Delivered Parcel Product Cost'),
+                for (final parcel in store.filteredParcels.where(
+                  (p) => p.status == 'delivered',
+                ))
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ListTile(
+                      title: Text(
+                        parcel.productName.isEmpty
+                            ? 'Product not matched'
+                            : '${parcel.productName} × ${parcel.productQuantity}',
+                      ),
+                      subtitle: Text(
+                        '${parcel.courier} • ${parcel.cn} • COD ${money(parcel.codAmount, currency)}',
+                      ),
+                      trailing: Text(
+                        money(
+                          (parcel.productCost + parcel.packingCost) *
+                              parcel.productQuantity,
+                          currency,
+                        ),
+                      ),
+                    ),
+                  ),
+                const SectionTitle('Delivered Orders'),
                 if (orders.isEmpty)
                   const EmptyState(
                     icon: Icons.shopping_bag,
@@ -215,8 +327,8 @@ class DashboardDetailScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                    )
-              else if (mode == 'ad_expenses')
+                    ),
+              ] else if (mode == 'ad_expenses')
                 if (expenses.isEmpty)
                   const EmptyState(
                     icon: Icons.campaign,
@@ -239,12 +351,22 @@ class DashboardDetailScreen extends StatelessWidget {
                           '${e.date}${e.note.isEmpty ? '' : ' • ${e.note}'}',
                           style: const TextStyle(color: AppColors.cardMuted),
                         ),
-                        trailing: Text(
-                          money(e.amount, currency),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.cardText,
-                          ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(money(e.amount, currency)),
+                            IconButton(
+                              icon: const Icon(Icons.edit),
+                              onPressed: () => _editExpense(context, e),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete,
+                                color: AppColors.danger,
+                              ),
+                              onPressed: () => store.deleteExpense(e.id),
+                            ),
+                          ],
                         ),
                       ),
                     )
@@ -261,6 +383,178 @@ class DashboardDetailScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<void> _addManualProductCost(BuildContext context) async {
+    final name = TextEditingController();
+    final sku = TextEditingController();
+    final cost = TextEditingController();
+    final packing = TextEditingController();
+    final price = TextEditingController();
+    final altPrices = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add Manual Product Cost'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Product name'),
+              ),
+              TextField(
+                controller: sku,
+                decoration: const InputDecoration(labelText: 'Shopify SKU'),
+              ),
+              TextField(
+                controller: cost,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Product cost (PKR)',
+                ),
+              ),
+              TextField(
+                controller: packing,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Packaging cost (PKR)',
+                ),
+              ),
+              TextField(
+                controller: price,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Selling price / COD (PKR)',
+                ),
+              ),
+              TextField(
+                controller: altPrices,
+                decoration: const InputDecoration(
+                  labelText: 'Other COD amounts (comma separated)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || name.text.trim().isEmpty) return;
+    await store.saveProduct(
+      Product(
+        id: uid(),
+        name: name.text.trim(),
+        sku: sku.text.trim(),
+        purchaseCost: double.tryParse(cost.text) ?? 0,
+        packingCost: double.tryParse(packing.text) ?? 0,
+        sellingPrice: double.tryParse(price.text) ?? 0,
+        alternateSellingPrices: altPrices.text.trim(),
+      ),
+    );
+  }
+
+  Future<void> _editExpense(BuildContext context, Expense expense) async {
+    final amount = TextEditingController(
+      text: expense.amount.toStringAsFixed(0),
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Ad Expense'),
+        content: TextField(
+          controller: amount,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Amount (PKR)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    expense.amount = double.tryParse(amount.text) ?? expense.amount;
+    await store.saveExpense(expense);
+  }
+
+  Future<void> _editManualPayment(BuildContext context, Payment payment) async {
+    final amount = TextEditingController(
+      text: payment.amount.toStringAsFixed(0),
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Manual Payment Received'),
+        content: TextField(
+          controller: amount,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Amount (PKR)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    payment.amount = double.tryParse(amount.text) ?? payment.amount;
+    await store.savePayment(payment);
+  }
+
+  Future<void> _editAdjustment(
+    BuildContext context,
+    Adjustment adjustment,
+  ) async {
+    final amount = TextEditingController(
+      text: adjustment.amount.toStringAsFixed(0),
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Pending Removal'),
+        content: TextField(
+          controller: amount,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Amount (PKR)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    adjustment.amount = double.tryParse(amount.text) ?? adjustment.amount;
+    await store.saveAdjustment(adjustment);
   }
 
   Future<void> _addManualPayment(BuildContext context) async {

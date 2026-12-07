@@ -210,6 +210,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   backgroundColor: const Color(0xFFFFEDE0),
                 ),
                 StatCard(
+                  label: 'Delivered COD',
+                  onTap: () =>
+                      _openDetail(context, 'Delivered COD', 'delivered'),
+                  value: money(st.deliveredCod, store.settings.currency),
+                  icon: Icons.check_circle,
+                  valueColor: AppColors.success,
+                ),
+                StatCard(
+                  label: 'Returned COD',
+                  onTap: () => _openDetail(context, 'Returned COD', 'returned'),
+                  value: money(st.returnedCod, store.settings.currency),
+                  icon: Icons.undo,
+                  valueColor: AppColors.danger,
+                ),
+                StatCard(
+                  label: 'Tax (5%)',
+                  onTap: () =>
+                      _openDetail(context, 'Tax (5%)', 'courier_charges'),
+                  value: money(st.tax, store.settings.currency),
+                  icon: Icons.receipt_long,
+                ),
+                StatCard(
                   label: 'Payment Received',
                   onTap: () => _openDetail(
                     context,

@@ -932,7 +932,7 @@ void main() {
         await tester.tap(find.text('Skip for now'));
         await tester.pumpAndSettle();
         expect(find.text('Ecom Audit Dashboard'), findsOneWidget);
-        expect(find.text('No data yet'), findsOneWidget);
+        expect(find.text('Total COD'), findsOneWidget);
       },
     );
 

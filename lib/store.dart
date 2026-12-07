@@ -80,6 +80,8 @@ class DashboardStats {
   final int inTransit;
   final int pending;
   final double totalCod;
+  final double deliveredCod;
+  final double returnedCod;
   final double codReceived;
   final double codPending;
   final double courierCharges;
@@ -97,6 +99,8 @@ class DashboardStats {
     this.inTransit = 0,
     this.pending = 0,
     this.totalCod = 0,
+    this.deliveredCod = 0,
+    this.returnedCod = 0,
     this.codReceived = 0,
     this.codPending = 0,
     this.courierCharges = 0,
@@ -794,7 +798,11 @@ class AppStore extends ChangeNotifier {
 
     double sum(Iterable<double> xs) => xs.fold(0.0, (a, b) => a + b);
     final deliveredParcels = ps.where((p) => p.status == 'delivered');
-    final totalCod = sum(deliveredParcels.map((p) => p.codAmount));
+    final deliveredCod = sum(deliveredParcels.map((p) => p.codAmount));
+    final totalCod = sum(ps.map((p) => p.codAmount));
+    final returnedCod = sum(
+      ps.where((p) => p.status == 'returned').map((p) => p.codAmount),
+    );
     final paymentRecordsTotal = sum(pays.map((p) => p.amount));
     final settledParcelTotal = sum(
       deliveredParcels
@@ -822,8 +830,11 @@ class AppStore extends ChangeNotifier {
         adjustmentTotal;
     final courierCharges = sum(ps.map((p) => p.deliveryCharges));
     final returnCharges = sum(ps.map((p) => p.returnCharges));
+    final fetchedTax = sum(ps.map((p) => p.tax));
     final tax =
-        sum(ps.map((p) => p.tax)) +
+        (fetchedTax > 0
+            ? fetchedTax
+            : (courierCharges + returnCharges) * 0.05) +
         sum(os.where((o) => o.status == 'delivered').map((o) => o.tax));
     final parcelCns = ps.map((p) => p.cn.trim().toLowerCase()).toSet();
     final productCost =
@@ -855,9 +866,9 @@ class AppStore extends ChangeNotifier {
               ),
         );
     final adExpenses = sum(exps.map((e) => e.amount));
-    final grossProfit = totalCod - productCost;
+    final grossProfit = deliveredCod - productCost;
     final netProfit =
-        totalCod -
+        deliveredCod -
         courierCharges -
         returnCharges -
         productCost -
@@ -871,9 +882,11 @@ class AppStore extends ChangeNotifier {
       inTransit: inTransit,
       pending: pending,
       totalCod: totalCod,
+      deliveredCod: deliveredCod,
+      returnedCod: returnedCod,
       codReceived: codReceived,
       codPending:
-          totalCod -
+          deliveredCod -
           courierCharges -
           returnCharges -
           sum(ps.map((p) => p.tax)) -
@@ -974,21 +987,23 @@ class AppStore extends ChangeNotifier {
       if (match == null) {
         final priceMatches = products
             .where(
-              (product) =>
-                  product.sellingPrice > 0 &&
-                  (parcel.codAmount - product.sellingPrice).abs() < 1,
+              (product) => product.allSellingPrices.any(
+                (price) => price > 0 && (parcel.codAmount - price).abs() < 1,
+              ),
             )
             .toList();
         if (priceMatches.length == 1) match = priceMatches.first;
       }
       if (match == null) continue;
       var qty = parcel.productQuantity < 1 ? 1 : parcel.productQuantity;
-      if (match.sellingPrice > 0 && parcel.codAmount > 0) {
-        final ratio = parcel.codAmount / match.sellingPrice;
+      for (final price in match.allSellingPrices) {
+        if (price <= 0 || parcel.codAmount <= 0) continue;
+        final ratio = parcel.codAmount / price;
         if ((ratio - ratio.round()).abs() < 0.02 &&
             ratio.round() >= 1 &&
             ratio.round() <= 10) {
           qty = ratio.round();
+          break;
         }
       }
       parcel.productId = match.id;
@@ -1423,6 +1438,11 @@ class AppStore extends ChangeNotifier {
   Future<void> saveAdjustment(Adjustment a) async {
     adjustments.insert(0, a);
     _audit('Manual adjustment', '${a.courier} — ${a.amount} — ${a.reason}');
+    await persist();
+  }
+
+  Future<void> deleteAdjustment(String id) async {
+    adjustments.removeWhere((a) => a.id == id);
     await persist();
   }
 

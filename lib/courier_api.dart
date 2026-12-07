@@ -1253,11 +1253,12 @@ class CourierApiService {
         lastSync.year,
         lastSync.month,
         lastSync.day,
-      ).subtract(const Duration(days: 14));
+      ).subtract(const Duration(days: 30));
       if (recent.isAfter(from)) from = recent;
     }
     if (from.isAfter(today)) from = today;
-    return (from, today);
+    // Include today/yesterday shipments even when courier todate is midnight.
+    return (from, today.add(const Duration(days: 1)));
   }
 
   bool _realReference(String value) {
@@ -1594,6 +1595,13 @@ class CourierApiService {
         'returnCharges',
         'return_charges',
         'returnFee',
+        'return charges',
+        'return charge',
+        'rto charges',
+        'rtoCharges',
+        'reversal charges',
+        'returnAmount',
+        'return amount',
       ]),
       tax: _amount(map, const [
         'transactionTax',

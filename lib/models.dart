@@ -160,6 +160,7 @@ class Product {
   double packingCost;
   double otherExpenses;
   double sellingPrice;
+  String alternateSellingPrices;
   int stock;
   List<CostHistoryEntry> costHistory;
 
@@ -171,11 +172,19 @@ class Product {
     this.packingCost = 0,
     this.otherExpenses = 0,
     this.sellingPrice = 0,
+    this.alternateSellingPrices = '',
     this.stock = 0,
     List<CostHistoryEntry>? costHistory,
   }) : costHistory = costHistory ?? [];
 
   double get totalCost => purchaseCost + packingCost + otherExpenses;
+  List<double> get allSellingPrices => [
+    sellingPrice,
+    ...alternateSellingPrices
+        .split(RegExp(r'[,/ ]+'))
+        .map((e) => double.tryParse(e.trim()) ?? 0)
+        .where((e) => e > 0),
+  ];
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -185,6 +194,7 @@ class Product {
     'packingCost': packingCost,
     'otherExpenses': otherExpenses,
     'sellingPrice': sellingPrice,
+    'alternateSellingPrices': alternateSellingPrices,
     'stock': stock,
     'costHistory': costHistory.map((e) => e.toJson()).toList(),
   };
@@ -197,6 +207,7 @@ class Product {
     packingCost: toDouble(j['packingCost']),
     otherExpenses: toDouble(j['otherExpenses']),
     sellingPrice: toDouble(j['sellingPrice']),
+    alternateSellingPrices: j['alternateSellingPrices'] as String? ?? '',
     stock: (j['stock'] as num?)?.toInt() ?? 0,
     costHistory: (j['costHistory'] as List? ?? [])
         .map((e) => CostHistoryEntry.fromJson(e as Map<String, dynamic>))

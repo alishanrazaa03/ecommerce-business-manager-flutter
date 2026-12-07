@@ -185,6 +185,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final TextEditingController _packing;
   late final TextEditingController _other;
   late final TextEditingController _price;
+  late final TextEditingController _altPrices;
   late final TextEditingController _stock;
 
   @override
@@ -207,6 +208,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _price = TextEditingController(
       text: e == null ? '' : e.sellingPrice.toStringAsFixed(0),
     );
+    _altPrices = TextEditingController(text: e?.alternateSellingPrices ?? '');
     _stock = TextEditingController(text: '${e?.stock ?? 0}');
   }
 
@@ -219,6 +221,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _packing,
       _other,
       _price,
+      _altPrices,
       _stock,
     ]) {
       c.dispose();
@@ -243,6 +246,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       packingCost: double.tryParse(_packing.text) ?? 0,
       otherExpenses: double.tryParse(_other.text) ?? 0,
       sellingPrice: double.tryParse(_price.text) ?? 0,
+      alternateSellingPrices: _altPrices.text.trim(),
       stock: int.tryParse(_stock.text) ?? 0,
       costHistory: e?.costHistory ?? [],
     );
@@ -321,6 +325,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               label: 'Selling Price (PKR)',
               keyboardType: TextInputType.number,
               validator: (v) => numberValidator(v, 'Selling price'),
+            ),
+            AppTextField(
+              controller: _altPrices,
+              label: 'Other Selling Prices / COD Amounts (comma separated)',
+              keyboardType: TextInputType.text,
             ),
             AppTextField(
               controller: _stock,
