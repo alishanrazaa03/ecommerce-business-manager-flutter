@@ -341,6 +341,15 @@ class SupabaseCloudService {
     return session;
   }
 
+  Future<void> updatePassword(CloudSession session, String password) async {
+    await _request(
+      'PUT',
+      '/auth/v1/user',
+      accessToken: session.accessToken,
+      body: {'password': password},
+    );
+  }
+
   Future<CloudSession> refresh(CloudSession session) async {
     final data = await _request(
       'POST',

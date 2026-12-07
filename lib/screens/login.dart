@@ -33,6 +33,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _otpSent = false;
   bool _obscure = true;
   bool _signUp = false;
+  bool _forgot = false;
   bool _busy = false;
   String? _error;
 
@@ -73,7 +74,9 @@ class _LoginScreenState extends State<LoginScreen> {
     String? error;
     if (widget.store.cloudConfigured) {
       if (!_otpSent) {
-        error = _signUp
+        error = _forgot
+            ? await widget.store.startForgotPassword(_identifier.text)
+            : _signUp
             ? await widget.store.startCloudRegister(
                 name: _name.text,
                 username: _username.text,
@@ -94,14 +97,21 @@ class _LoginScreenState extends State<LoginScreen> {
         });
         return;
       }
-      error = await widget.store.verifyCloudOtp(
-        name: _name.text,
-        email: widget.store.pendingCloudEmail,
-        code: _otp.text,
-        businessName: _businessName.text,
-        phone: _phone.text,
-        username: _signUp ? _username.text : widget.store.pendingCloudUsername,
-      );
+      error = _forgot
+          ? await widget.store.resetPasswordWithOtp(
+              code: _otp.text,
+              newPassword: _password.text,
+            )
+          : await widget.store.verifyCloudOtp(
+              name: _name.text,
+              email: widget.store.pendingCloudEmail,
+              code: _otp.text,
+              businessName: _businessName.text,
+              phone: _phone.text,
+              username: _signUp
+                  ? _username.text
+                  : widget.store.pendingCloudUsername,
+            );
     } else {
       error = _signUp
           ? await widget.store.registerAccount(
@@ -159,7 +169,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 28),
                 Text(
                   widget.store.cloudConfigured
-                      ? _signUp
+                      ? _forgot
+                            ? 'Forgot Password'
+                            : _signUp
                             ? 'Register'
                             : 'Login'
                       : _signUp
@@ -175,7 +187,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 4),
                 Text(
                   widget.store.cloudConfigured
-                      ? _otpSent
+                      ? _forgot
+                            ? _otpSent
+                                  ? 'Verify OTP and set a new password'
+                                  : 'Enter username/email to receive OTP'
+                            : _otpSent
                             ? 'Enter the OTP code sent to your email'
                             : _signUp
                             ? 'Register your account'
@@ -299,13 +315,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: const Text('Use a different email / resend OTP'),
                   ),
                 ],
-                if (!_otpSent) ...[
+                if ((!_otpSent && !_forgot) || (_forgot && _otpSent)) ...[
                   TextFormField(
                     controller: _password,
                     obscureText: _obscure,
                     style: const TextStyle(color: Colors.white),
                     decoration: _decoration(
-                      'Password',
+                      _forgot ? 'New Password' : 'Password',
                       Icons.lock_outline,
                       suffix: IconButton(
                         icon: Icon(
@@ -319,13 +335,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     validator: (v) {
                       if (v == null || v.isEmpty) return 'Password is required';
-                      if (_signUp && v.length < 6) {
+                      if ((_signUp || _forgot) && v.length < 6) {
                         return 'Password must be at least 6 characters';
                       }
                       return null;
                     },
                   ),
-                  if (_signUp) ...[
+                  if (_signUp || (_forgot && _otpSent)) ...[
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _confirmPassword,
@@ -382,6 +398,24 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
+                if (widget.store.cloudConfigured && !_signUp && !_otpSent)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _forgot = !_forgot;
+                              _error = null;
+                              _password.clear();
+                              _confirmPassword.clear();
+                            }),
+                      child: Text(
+                        _forgot ? 'Back to Login' : 'Forgot Password?',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 ElevatedButton(
                   onPressed: _busy ? null : _submit,
@@ -393,7 +427,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         )
                       : Text(
                           widget.store.cloudConfigured
-                              ? (_otpSent
+                              ? (_forgot
+                                    ? _otpSent
+                                          ? 'Verify OTP & Change Password'
+                                          : 'Send OTP'
+                                    : _otpSent
                                     ? 'Verify OTP'
                                     : _signUp
                                     ? 'Register'
@@ -412,7 +450,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 const SizedBox(height: 18),
-                if (!_otpSent)
+                if (!_otpSent && !_forgot)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

@@ -439,6 +439,66 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  Future<String?> startForgotPassword(String identifier) async {
+    if (identifier.trim().isEmpty) return 'Enter your username or email.';
+    try {
+      var email = identifier.trim().toLowerCase();
+      var username = '';
+      if (!email.contains('@')) {
+        username = email;
+        final found = await cloud.emailForUsername(username);
+        if (found == null) return 'No registered account found.';
+        email = found.toLowerCase();
+      }
+      await cloud.sendEmailOtp(
+        name: '',
+        email: email,
+        username: username,
+        createUser: false,
+      );
+      pendingCloudEmail = email;
+      pendingCloudUsername = username;
+      cloudStatus = 'OTP sent to $email';
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> resetPasswordWithOtp({
+    required String code,
+    required String newPassword,
+  }) async {
+    if (code.trim().length < 6) return 'Enter the 6-digit OTP code.';
+    if (newPassword.length < 6) {
+      return 'Password must be at least 6 characters.';
+    }
+    try {
+      cloudSession = await cloud.verifyEmailOtp(
+        name: settings.ownerName,
+        email: pendingCloudEmail,
+        code: code,
+      );
+      await cloud.updatePassword(cloudSession!, newPassword);
+      settings.email = cloudSession!.email;
+      if (pendingCloudUsername.isNotEmpty) {
+        settings.username = pendingCloudUsername;
+      }
+      await syncCloudNow(downloadFirst: true);
+      settings.email = cloudSession!.email;
+      if (pendingCloudUsername.isNotEmpty) {
+        settings.username = pendingCloudUsername;
+      }
+      await _save();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      cloudSession = null;
+      return e.toString();
+    }
+  }
+
   Future<String?> verifyCloudOtp({
     required String name,
     required String email,
