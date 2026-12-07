@@ -847,8 +847,23 @@ class AppStore extends ChangeNotifier {
         max(paymentRecordsTotal - manualReceived, settledParcelTotal) +
         manualReceived +
         adjustmentTotal;
-    final courierCharges = sum(ps.map((p) => p.deliveryCharges));
-    final returnCharges = sum(ps.map((p) => p.returnCharges));
+    final courierCharges = sum(
+      ps
+          .where(
+            (p) => p.status != 'returned' && p.status != 'return_in_transit',
+          )
+          .map((p) => p.deliveryCharges),
+    );
+    final returnCharges = sum(
+      ps.map(
+        (p) =>
+            p.returnCharges +
+            ((p.status == 'returned' || p.status == 'return_in_transit') &&
+                    p.returnCharges == 0
+                ? p.deliveryCharges
+                : 0),
+      ),
+    );
     final fetchedTax = sum(ps.map((p) => p.tax));
     final tax =
         (fetchedTax > 0
@@ -905,11 +920,7 @@ class AppStore extends ChangeNotifier {
       returnedCod: returnedCod,
       codReceived: codReceived,
       codPending:
-          deliveredCod -
-          courierCharges -
-          returnCharges -
-          sum(ps.map((p) => p.tax)) -
-          codReceived,
+          deliveredCod - courierCharges - returnCharges - tax - codReceived,
       courierCharges: courierCharges,
       returnCharges: returnCharges,
       productCost: productCost,
@@ -1475,6 +1486,20 @@ class AppStore extends ChangeNotifier {
         parcel.inventoryReceived = true;
         parcel.inventoryReceivedDate = dateKey(DateTime.now());
         if (parcel.status == 'return_in_transit') parcel.status = 'returned';
+        await persist();
+        return parcel;
+      }
+    }
+    return null;
+  }
+
+  Future<Parcel?> markInventoryGiven(String code) async {
+    final clean = code.trim().toLowerCase();
+    for (final parcel in parcels) {
+      if (parcel.cn.trim().toLowerCase() == clean ||
+          parcel.orderRef.trim().toLowerCase() == clean) {
+        parcel.inventoryGiven = true;
+        parcel.inventoryGivenDate = dateKey(DateTime.now());
         await persist();
         return parcel;
       }

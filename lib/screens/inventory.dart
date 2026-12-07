@@ -14,18 +14,23 @@ class InventoryScreen extends StatefulWidget {
 class _InventoryScreenState extends State<InventoryScreen> {
   final _code = TextEditingController();
   bool _scanning = false;
+  bool _givenMode = true;
   String _last = '';
 
   Future<void> _mark(String code) async {
     if (code.trim().isEmpty || code == _last) return;
     _last = code;
-    final parcel = await widget.store.markInventoryReceived(code);
+    final parcel = _givenMode
+        ? await widget.store.markInventoryGiven(code)
+        : await widget.store.markInventoryReceived(code);
     if (!mounted) return;
     showSnack(
       context,
       parcel == null
           ? 'Parcel not found: $code'
-          : 'Received in inventory: ${parcel.cn} (${parcel.courier})',
+          : _givenMode
+          ? 'Given to courier: ${parcel.cn} (${parcel.courier})'
+          : 'Returned received: ${parcel.cn} (${parcel.courier})',
       error: parcel == null,
     );
     setState(() => _scanning = false);
@@ -43,7 +48,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
           children: [
             const SectionTitle('Inventory Management'),
             const Text(
-              'Returned parcel ka QR/barcode scan karo ya CN likho. Parcel inventory received mark ho jayega.',
+              'Pehle mode select karo: parcel courier ko dete waqt Given scan karo, return wapas aaye to Returned Received scan karo.',
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('Given to Courier')),
+                ButtonSegment(value: false, label: Text('Returned Received')),
+              ],
+              selected: {_givenMode},
+              onSelectionChanged: (v) => setState(() => _givenMode = v.first),
             ),
             const SizedBox(height: 12),
             if (_scanning)
@@ -71,7 +85,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
             ),
             ElevatedButton(
               onPressed: () => _mark(_code.text),
-              child: const Text('Mark Returned Parcel Received'),
+              child: Text(
+                _givenMode
+                    ? 'Mark Given to Courier'
+                    : 'Mark Returned Parcel Received',
+              ),
             ),
             const SectionTitle('Courier Inventory Summary'),
             for (final courier in couriers)
@@ -91,11 +109,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   final received = list
                       .where((p) => p.inventoryReceived)
                       .length;
+                  final given = list.where((p) => p.inventoryGiven).length;
                   return Card(
                     child: ListTile(
                       title: Text(courier),
                       subtitle: Text(
-                        'Given: ${list.length} • Delivered: $delivered • Returned: $returned\nReceived back: $received • Remaining returns: ${returned - received}',
+                        'Given Parcels: $given • Delivered: $delivered • Returned: $returned\nReturned Received: $received • Remaining: ${returned - received}',
                       ),
                     ),
                   );

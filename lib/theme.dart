@@ -14,7 +14,7 @@ class AppColors {
   static const danger = Color(0xFFE5484D);
   static const warning = Color(0xFFF5A623);
   static const cardText = Color(0xFF101828);
-  static const cardMuted = Color(0xFF667085);
+  static const cardMuted = Color(0xFF111111);
 }
 
 String money(double v, [String currency = 'PKR']) {

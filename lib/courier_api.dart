@@ -1632,14 +1632,11 @@ class CourierApiService {
         'returnAmount',
         'return amount',
       ]),
-      tax: _amount(map, const [
-        'transactionTax',
-        'tax',
-        'gst_amount',
-        'sales tax',
-        'whit',
-        'gst',
-      ]),
+      tax:
+          _amount(map, const ['transactionTax', 'tax', 'gst_amount', 'gst']) +
+          _amount(map, const ['sales tax', 'salesTax']) +
+          _amount(map, const ['fuel tax', 'fuelTax', 'fuel surcharge']) +
+          _amount(map, const ['cod tax', 'codTax', 'whit', 'withholding tax']),
       settled: _paymentSettled(map),
       history: history,
       settlementAmount: _amount(map, const [
