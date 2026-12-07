@@ -343,13 +343,9 @@ class CourierApiService {
     final headers = {'token': conn.apiKey.trim()};
     final byCn = <String, CourierParcelUpdate>{};
     final errors = <String>[];
-    final now = DateTime.now();
-    var from =
-        DateTime.tryParse(conn.syncFromDate.trim()) ??
-        _earliestParcelDate(parcels) ??
-        now.subtract(const Duration(days: 180));
-    final today = DateTime(now.year, now.month, now.day);
-    if (from.isAfter(today)) from = today;
+    final range = _syncRange(conn, parcels);
+    final from = range.$1;
+    final today = range.$2;
 
     // PostEx list endpoint imports parcels booked outside the app too.
     var chunkStart = DateTime(from.year, from.month, from.day);
@@ -383,8 +379,9 @@ class CourierApiService {
           byCn[cn.toLowerCase()] = update;
         }
       } catch (e) {
-        errors.add('PostEx order list: ${_errorText(e, conn)}');
-        break;
+        errors.add(
+          'PostEx order list ${dateKey(chunkStart)}: ${_errorText(e, conn)}',
+        );
       }
       chunkStart = chunkEnd.add(const Duration(days: 1));
     }
@@ -477,7 +474,7 @@ class CourierApiService {
     };
 
     // Account parcel list by booking-date range.
-    final range = _syncRange(conn, parcels, maxDays: 366);
+    final range = _syncRange(conn, parcels);
     var start = range.$1;
     while (!start.isAfter(range.$2)) {
       var end = start.add(const Duration(days: 30));
@@ -515,8 +512,9 @@ class CourierApiService {
           }
         }
       } catch (e) {
-        errors.add('Leopards parcel list: ${_errorText(e, conn)}');
-        break;
+        errors.add(
+          'Leopards parcel list ${dateKey(start)}: ${_errorText(e, conn)}',
+        );
       }
       start = end.add(const Duration(days: 1));
     }
@@ -895,7 +893,7 @@ class CourierApiService {
             'TCS eCom did not return an access token.',
           );
         }
-        final range = _syncRange(conn, parcels, maxDays: 180);
+        final range = _syncRange(conn, parcels);
         var start = range.$1;
         while (!start.isAfter(range.$2)) {
           var end = start.add(const Duration(days: 30));
@@ -1041,7 +1039,7 @@ class CourierApiService {
     }
 
     if (conn.locationId.trim().isNotEmpty) {
-      final range = _syncRange(conn, parcels, maxDays: 366);
+      final range = _syncRange(conn, parcels);
       var month = DateTime(range.$1.year, range.$1.month);
       final lastMonth = DateTime(range.$2.year, range.$2.month);
       while (!month.isAfter(lastMonth)) {
@@ -1128,8 +1126,9 @@ class CourierApiService {
             );
           }
         } catch (e) {
-          errors.add('M&P payment report: ${_errorText(e, conn)}');
-          break;
+          errors.add(
+            'M&P payment report ${dateKey(start)}: ${_errorText(e, conn)}',
+          );
         }
         start = end.add(const Duration(days: 1));
       }
@@ -1187,20 +1186,41 @@ class CourierApiService {
     return _updateFromDynamic(data, parcel);
   }
 
+  /// Full-history range for account-list couriers.
+  ///
+  /// First sync: from the seller's chosen start date, otherwise the earliest
+  /// known parcel, otherwise 10 years back, chunked by each courier adapter.
+  /// Later syncs: only the recent window is listed again (known parcels are
+  /// still tracked individually), unless the seller moves the start date
+  /// before the earliest parcel already in the app, which forces a backfill.
   (DateTime, DateTime) _syncRange(
     CourierConnection conn,
-    List<Parcel> parcels, {
-    required int maxDays,
-  }) {
+    List<Parcel> parcels,
+  ) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    var from =
-        DateTime.tryParse(conn.syncFromDate.trim()) ??
-        _earliestParcelDate(parcels) ??
-        today.subtract(Duration(days: maxDays));
+    final chosen = DateTime.tryParse(conn.syncFromDate.trim());
+    final earliest = _earliestParcelDate(parcels);
+    var from = chosen ?? earliest ?? today.subtract(const Duration(days: 3650));
     from = DateTime(from.year, from.month, from.day);
-    final earliestAllowed = today.subtract(Duration(days: maxDays));
-    if (from.isBefore(earliestAllowed)) from = earliestAllowed;
+
+    final lastSync = DateTime.tryParse(conn.lastSyncAt ?? '');
+    final needsBackfill =
+        chosen != null &&
+        (earliest == null ||
+            DateTime(
+              chosen.year,
+              chosen.month,
+              chosen.day,
+            ).isBefore(earliest.subtract(const Duration(days: 31))));
+    if (lastSync != null && !needsBackfill) {
+      final recent = DateTime(
+        lastSync.year,
+        lastSync.month,
+        lastSync.day,
+      ).subtract(const Duration(days: 14));
+      if (recent.isAfter(from)) from = recent;
+    }
     if (from.isAfter(today)) from = today;
     return (from, today);
   }

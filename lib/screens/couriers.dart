@@ -527,7 +527,7 @@ class _CourierCardState extends State<_CourierCard> {
           ),
           DateField(
             controller: _syncFrom,
-            label: 'Import Parcels From (optional)',
+            label: 'Full History From (optional)',
             required: false,
           ),
         ];
@@ -554,7 +554,7 @@ class _CourierCardState extends State<_CourierCard> {
           ),
           DateField(
             controller: _syncFrom,
-            label: 'Import Parcels From (optional)',
+            label: 'Full History From (optional)',
             required: false,
           ),
         ];
@@ -573,7 +573,7 @@ class _CourierCardState extends State<_CourierCard> {
           ),
           DateField(
             controller: _syncFrom,
-            label: 'Import Parcels From (optional)',
+            label: 'Full History From (optional)',
             required: false,
           ),
         ];
