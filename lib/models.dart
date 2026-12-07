@@ -684,7 +684,10 @@ class CourierConnection {
   bool get hasRequiredCredentials {
     switch (courier) {
       case 'TCS':
-        return clientId.trim().isNotEmpty;
+        return clientId.trim().isNotEmpty ||
+            (username.trim().isNotEmpty &&
+                password.trim().isNotEmpty &&
+                accountNumber.trim().isNotEmpty);
       case 'PostEx':
         return apiKey.trim().isNotEmpty;
       case 'Leopards':
@@ -710,7 +713,7 @@ class CourierConnection {
   String get credentialHint {
     switch (courier) {
       case 'TCS':
-        return 'TCS Developer Portal Tracking App Client ID required.';
+        return 'For full TCS history fill Client ID + eCom username + eCom password + customer number.';
       case 'PostEx':
         return 'PostEx merchant API token required.';
       case 'Leopards':

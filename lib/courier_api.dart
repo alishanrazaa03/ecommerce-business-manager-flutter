@@ -194,8 +194,19 @@ class CourierApiService {
         }
         return 'OK — Leopards API key and password accepted by the live API.';
       case 'TCS':
+        final hasEcom =
+            conn.username.trim().isNotEmpty &&
+            conn.password.trim().isNotEmpty &&
+            conn.accountNumber.trim().isNotEmpty;
+        if (hasEcom && (sampleCn == null || sampleCn.trim().isEmpty)) {
+          final result = await fetch(conn, const []);
+          if (result.errors.isNotEmpty && result.updates.isEmpty) {
+            throw CourierApiException(result.errors.first);
+          }
+          return 'OK — TCS eCom account history fetched (${result.updates.length} parcel(s) found).';
+        }
         if (sampleCn == null || sampleCn.trim().isEmpty) {
-          return 'Client ID saved. Add a TCS parcel/CN, then Sync Now to validate it live. TCS subscription approval is also required.';
+          return 'Client ID saved. For full account history also fill TCS eCom username, password and customer number, then Sync Now.';
         }
         final result = await fetch(conn, [
           _sampleParcel(conn.courier, sampleCn),

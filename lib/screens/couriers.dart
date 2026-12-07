@@ -514,16 +514,16 @@ class _CourierCardState extends State<_CourierCard> {
           ),
           AppTextField(
             controller: _username,
-            label: 'eCom Username (optional)',
+            label: 'TCS eCom Username (full history)',
           ),
           AppTextField(
             controller: _password,
-            label: 'eCom Password (optional)',
+            label: 'TCS eCom Password (full history)',
             obscure: true,
           ),
           AppTextField(
             controller: _account,
-            label: 'Customer Number (optional)',
+            label: 'TCS Customer Number (full history)',
           ),
           DateField(
             controller: _syncFrom,

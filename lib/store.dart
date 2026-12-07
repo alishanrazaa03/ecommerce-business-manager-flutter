@@ -1039,9 +1039,16 @@ class AppStore extends ChangeNotifier {
       final courierParcels = parcels
           .where((p) => p.courier == courier)
           .toList();
-      if (courierParcels.isEmpty &&
-          !['PostEx', 'Leopards', 'M&P'].contains(courier)) {
-        message = 'No $courier parcels yet. Add/import a CN first, then sync.';
+      final canImportAccountHistory =
+          ['PostEx', 'Leopards', 'M&P'].contains(courier) ||
+          (courier == 'TCS' &&
+              conn.username.trim().isNotEmpty &&
+              conn.password.trim().isNotEmpty &&
+              conn.accountNumber.trim().isNotEmpty);
+      if (courierParcels.isEmpty && !canImportAccountHistory) {
+        message = courier == 'TCS'
+            ? 'Fill TCS eCom username, password and customer number for full history, or add/import a CN first.'
+            : 'No $courier parcels yet. Add/import a CN first, then sync.';
       } else {
         final result = await courierApi.fetch(conn, courierParcels);
         checked = result.checked;
