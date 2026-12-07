@@ -373,8 +373,8 @@ void main() {
     test('return phrases are never treated as delivered', () {
       expect(normalizeStatus('Out for Delivery'), 'out_for_delivery');
       expect(normalizeStatus('Delivered to Warehouse'), 'returned');
-      expect(normalizeStatus('Return - Out For Delivery'), 'return_in_transit');
-      expect(normalizeStatus('Failed Delivered'), 'return_in_transit');
+      expect(normalizeStatus('Return - Out For Delivery'), 'returned');
+      expect(normalizeStatus('Failed Delivered'), 'returned');
       expect(normalizeStatus('Pending'), 'delivery_attempted');
       expect(normalizeStatus('OK'), 'delivered');
       expect(normalizeStatus('RO'), 'returned');
@@ -931,8 +931,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Skip for now'));
         await tester.pumpAndSettle();
-        expect(find.text('Ecom Audit Dashboard'), findsOneWidget);
-        expect(find.text('Total COD'), findsOneWidget);
+        expect(find.text('Choose a section'), findsOneWidget);
+        expect(find.text('Dashboard'), findsOneWidget);
       },
     );
 
@@ -961,7 +961,7 @@ void main() {
       await tester.enterText(fields.at(1), 'password123');
       await tester.tap(find.text('Login'));
       await tester.pumpAndSettle();
-      expect(find.text('Ecom Audit Dashboard'), findsOneWidget);
+      expect(find.text('Choose a section'), findsOneWidget);
     });
 
     testWidgets('seeded data shows real dashboard totals', (tester) async {
@@ -1014,6 +1014,8 @@ void main() {
       await tester.pumpWidget(EcomAuditApp(store: store));
       await tester.pumpAndSettle();
       await enterApp(tester);
+      await tester.tap(find.text('Dashboard'));
+      await tester.pumpAndSettle();
       // Dashboard stat cards show the seeded numbers.
       expect(find.text('PKR 2,799'), findsWidgets);
       expect(find.text('1'), findsWidgets);
@@ -1027,7 +1029,7 @@ void main() {
       await tester.pumpWidget(EcomAuditApp(store: store));
       await tester.pumpAndSettle();
       await enterApp(tester);
-      await tester.tap(find.text('Orders'));
+      await tester.tap(find.text('Orders').last);
       await tester.pumpAndSettle();
       expect(find.text('No orders yet'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.assessment));

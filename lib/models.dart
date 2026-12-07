@@ -39,7 +39,7 @@ const Map<String, String> statusLabels = {
   'delivered': 'Delivered',
   'delivery_attempted': 'Delivery Attempted',
   'returned': 'Returned',
-  'return_in_transit': 'Return in Transit',
+  'return_in_transit': 'Returned',
   'cancelled': 'Cancelled',
   'lost': 'Lost',
   'damaged': 'Damaged',
@@ -51,7 +51,7 @@ String normalizeStatus(String raw) {
   if (s.isEmpty) return 'booked';
   if (s == 'ok') return 'delivered';
   if (s == 'ro' || s == 'rs') return 'returned';
-  if (s == 'rt') return 'return_in_transit';
+  if (s == 'rt') return 'returned';
   if (s == 'cn') return 'cancelled';
   if (s == 'od') return 'out_for_delivery';
   if (s.contains('delivered to warehouse') ||
@@ -71,7 +71,7 @@ String normalizeStatus(String raw) {
       s.contains('ready for return') ||
       s.contains('unsuccessful return attempt') ||
       s.contains('en-route to') && s.contains('return')) {
-    return 'return_in_transit';
+    return 'returned';
   }
   if (s.contains('return to origin') ||
       s.contains('return to shipper') ||
@@ -83,7 +83,7 @@ String normalizeStatus(String raw) {
     return 'returned';
   }
   if (s.contains('return') || s.contains('rto')) {
-    return 'return_in_transit';
+    return 'returned';
   }
   if (s.contains('out for delivery') ||
       s.contains('package on route') ||

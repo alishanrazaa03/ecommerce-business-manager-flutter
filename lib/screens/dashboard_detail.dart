@@ -281,6 +281,35 @@ class DashboardDetailScreen extends StatelessWidget {
                         subtitle: Text(
                           'SKU: ${product.sku} • Cost: ${money(product.totalCost, currency)} • Prices: ${product.allSellingPrices.map((e) => money(e, currency)).join(', ')}',
                         ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => Scaffold(
+                                    appBar: AppBar(
+                                      title: const Text('Edit Product'),
+                                    ),
+                                    body: ProductFormScreen(
+                                      store: store,
+                                      existing: product,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete,
+                                color: AppColors.danger,
+                              ),
+                              onPressed: () => store.deleteProduct(product.id),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                 const SectionTitle('Delivered Parcel Product Cost'),
@@ -689,6 +718,19 @@ class DashboardDetailScreen extends StatelessWidget {
   }
 
   Widget _parcelCard(Parcel p, String currency) {
+    final linkedOrders = store.orders.where(
+      (o) =>
+          o.trackingNumber.trim().toLowerCase() == p.cn.trim().toLowerCase() &&
+          o.trackingNumber.trim().isNotEmpty,
+    );
+    final linked = linkedOrders.isEmpty ? null : linkedOrders.first;
+    final customerName = p.consignee.isNotEmpty
+        ? p.consignee
+        : (linked?.customerName ?? '');
+    final orderNumber = p.orderRef.isNotEmpty
+        ? p.orderRef
+        : (linked?.orderId ?? '');
+    final phone = p.phone.isNotEmpty ? p.phone : (linked?.customerPhone ?? '');
     final net =
         (p.status == 'delivered' ? p.codAmount : 0) -
         p.deliveryCharges -
@@ -705,7 +747,9 @@ class DashboardDetailScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    p.consignee.isEmpty ? 'Customer' : p.consignee,
+                    customerName.isEmpty
+                        ? 'Customer name not fetched'
+                        : customerName,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -718,7 +762,7 @@ class DashboardDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'CN: ${p.cn}${p.orderRef.isEmpty ? '' : ' • Order ID / Source: ${p.orderRef}'}',
+              'CN: ${p.cn} • Order Number: ${orderNumber.isEmpty ? 'Not fetched' : orderNumber}',
               style: const TextStyle(color: AppColors.cardMuted),
             ),
             Text(
@@ -728,12 +772,9 @@ class DashboardDetailScreen extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            if (p.phone.isNotEmpty || p.city.isNotEmpty)
+            if (phone.isNotEmpty || p.city.isNotEmpty)
               Text(
-                [
-                  if (p.phone.isNotEmpty) 'Phone: ${p.phone}',
-                  p.city,
-                ].join(' • '),
+                [if (phone.isNotEmpty) 'Phone: $phone', p.city].join(' • '),
                 style: const TextStyle(color: AppColors.cardMuted),
               ),
             if (p.address.isNotEmpty)

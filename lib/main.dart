@@ -139,51 +139,31 @@ class _HomeShellState extends State<HomeShell> {
     await widget.store.syncAllCouriers(trigger: 'auto');
   }
 
-  static const _titles = ['Dashboard', 'Orders', 'Reports', 'More'];
+  static const _titles = ['Ecom Audit', 'Orders', 'Reports', 'More'];
 
   void _goTo(int i) => setState(() => _index = i);
-
-  void _openShipments() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _SubPage(
-          title: 'Courier History',
-          child: ShipmentsScreen(store: widget.store),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
     final pages = <Widget>[
-      DashboardScreen(
-        store: store,
-        onAddOrder: () => _goTo(1),
-        onNewParcel: _openShipments,
-      ),
+      _MainMenuScreen(store: store, onLogout: widget.onLogout),
       OrdersScreen(store: store),
       ReportsScreen(store: store),
       MoreScreen(store: store, onLogout: widget.onLogout),
     ];
     return Scaffold(
-      appBar: _index == 0
-          ? null
-          : AppBar(
-              title: Text(_titles[_index]),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.notifications_outlined),
-                  tooltip: 'Notifications',
-                  onPressed: () => _showAlerts(context),
-                ),
-              ],
-            ),
-      drawer: _index == 3
-          ? null
-          : _ProfileDrawer(store: store, onLogout: widget.onLogout),
+      appBar: AppBar(
+        title: Text(_titles[_index]),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Notifications',
+            onPressed: () => _showAlerts(context),
+          ),
+        ],
+      ),
+      drawer: _ProfileDrawer(store: store, onLogout: widget.onLogout),
       body: SafeArea(child: pages[_index]),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
@@ -213,6 +193,131 @@ class _HomeShellState extends State<HomeShell> {
           child: NotificationsScreen(store: widget.store),
         ),
       ),
+    );
+  }
+}
+
+class _MainMenuScreen extends StatelessWidget {
+  final AppStore store;
+  final VoidCallback onLogout;
+  const _MainMenuScreen({required this.store, required this.onLogout});
+
+  void _push(BuildContext context, String title, Widget child) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _SubPage(title: title, child: child),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(IconData, String, String, Widget)>[
+      (
+        Icons.dashboard,
+        'Dashboard',
+        'Audit dashboard and order dashboard',
+        DashboardScreen(
+          store: store,
+          onAddOrder: () =>
+              _push(context, 'Orders', OrdersScreen(store: store)),
+          onNewParcel: () =>
+              _push(context, 'Courier History', ShipmentsScreen(store: store)),
+        ),
+      ),
+      (
+        Icons.local_shipping,
+        'Courier Connect',
+        'TCS, PostEx, Leopards and more',
+        CouriersScreen(store: store),
+      ),
+      (
+        Icons.account_balance_wallet,
+        'COD Reconciliation',
+        'Payments, deductions and pending amount',
+        PaymentsScreen(store: store),
+      ),
+      (
+        Icons.receipt_long,
+        'Orders',
+        'Order dashboard and order list',
+        OrdersScreen(store: store),
+      ),
+      (
+        Icons.qr_code_scanner,
+        'Inventory Management',
+        'Scan returned parcels',
+        InventoryScreen(store: store),
+      ),
+      (
+        Icons.inventory_2,
+        'Products',
+        'Product cost and packaging cost',
+        ProductsScreen(store: store),
+      ),
+      (
+        Icons.calculate,
+        'Profit Calculator',
+        'Profit, ad expenses and ROAS',
+        ProfitScreen(store: store),
+      ),
+      (
+        Icons.assessment,
+        'Reports',
+        'Reports and Excel download',
+        ReportsScreen(store: store),
+      ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Ecom Audit',
+          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+        ),
+        const Text('Choose a section'),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: items.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 0.95,
+          ),
+          itemBuilder: (context, i) {
+            final item = items[i];
+            return Card(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _push(context, item.$2, item.$4),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(item.$1, size: 36, color: AppColors.primary),
+                      const Spacer(),
+                      Text(
+                        item.$2,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(item.$3),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }
@@ -473,7 +578,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Center(
           child: Text(
-            'Ecom Audit v1.3.5',
+            'Ecom Audit v1.3.6',
             style: TextStyle(
               color: Theme.of(context).brightness == Brightness.dark
                   ? Colors.white60
@@ -585,8 +690,21 @@ class _ProfileDrawer extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.home),
-            title: const Text('Dashboard'),
+            title: const Text('Main Menu'),
             onTap: () => Navigator.pop(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.dashboard),
+            title: const Text('Audit Dashboard'),
+            onTap: () => _push(
+              context,
+              'Audit Dashboard',
+              DashboardScreen(
+                store: store,
+                onAddOrder: () {},
+                onNewParcel: () {},
+              ),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.local_shipping),
@@ -654,7 +772,7 @@ class _ProfileDrawer extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Ecom Audit v1.3.5',
+              'Ecom Audit v1.3.6',
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? Colors.white60
