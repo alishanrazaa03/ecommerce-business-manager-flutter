@@ -710,6 +710,47 @@ void main() {
       expect(upload.body, isNot(contains('secret-password')));
       expect(upload.headers['Authorization'], 'Bearer access-test');
     });
+
+    test('login without register is refused', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/rest/v1/rpc/get_email_for_username')) {
+          return http.Response('null', 200);
+        }
+        if (request.url.path.endsWith('/auth/v1/token')) {
+          return http.Response(
+            jsonEncode({'msg': 'Invalid login credentials'}),
+            400,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+      final store = AppStore(
+        prefs,
+        cloud: SupabaseCloudService(
+          client: client,
+          url: 'https://example.supabase.co',
+          anonKey: 'anon-test',
+          tokenStore: MemoryCloudTokenStore(),
+        ),
+      );
+      expect(
+        await store.startCloudLogin(
+          identifier: 'notregistered',
+          password: 'secret123',
+        ),
+        'Username or password is incorrect.',
+      );
+      expect(
+        await store.startCloudLogin(
+          identifier: 'nobody@example.com',
+          password: 'secret123',
+        ),
+        'Username/email or password is incorrect.',
+      );
+      expect(store.isLoggedIn, isFalse);
+    });
   });
 
   group('widget flows', () {

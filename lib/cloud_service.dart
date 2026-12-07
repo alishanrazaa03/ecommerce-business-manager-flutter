@@ -238,7 +238,7 @@ class SupabaseCloudService {
     required String email,
     required String password,
   }) async {
-    await _request(
+    final data = await _request(
       'POST',
       '/auth/v1/signup',
       body: {
@@ -252,6 +252,14 @@ class SupabaseCloudService {
         },
       },
     );
+    if (data is Map) {
+      final identities = data['identities'];
+      if (identities is List && identities.isEmpty) {
+        throw const CloudException(
+          'This email is already registered. Please login.',
+        );
+      }
+    }
   }
 
   Future<void> checkPassword({
