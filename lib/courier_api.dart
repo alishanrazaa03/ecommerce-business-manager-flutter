@@ -912,6 +912,7 @@ class CourierApiService {
         final auth = await _get(authUri, envioHeaders, conn);
         _ensureOk(auth, conn, 'TCS eCom');
         final authData = _decode(auth.body);
+        _throwIfTcsBearerRejected(authData);
         var accessToken = '';
         if (authData is Map) {
           accessToken = _string(authData.cast<String, dynamic>(), const [
@@ -942,7 +943,9 @@ class CourierApiService {
             });
             final r = await _get(uri, envioHeaders, conn);
             _ensureOk(r, conn, 'TCS eCom');
-            for (final map in _candidateMaps(_decode(r.body))) {
+            final responseData = _decode(r.body);
+            _throwIfTcsBearerRejected(responseData);
+            for (final map in _candidateMaps(responseData)) {
               final cn = _string(map, const [
                 'cnno',
                 'cn by courier',
@@ -1339,10 +1342,33 @@ class CourierApiService {
     }
   }
 
+  static const _tcsBearerRejectedMessage =
+      'TCS bearer token was rejected. Regenerate/copy the full token from ENVIO Get Bearer Token, and make sure the ENVIO username, password and customer number belong to the same TCS account.';
+
   String _normalizeBearerToken(String token) => token
       .trim()
       .replaceFirst(RegExp(r'^Bearer\s+', caseSensitive: false), '')
       .replaceAll(RegExp(r'\s+'), '');
+
+  void _throwIfTcsBearerRejected(dynamic data) {
+    var detail = '';
+    if (data is Map) {
+      detail = _string(data.cast<String, dynamic>(), const [
+        'message',
+        'statusMessage',
+        'error',
+        'errorMessage',
+        'detail',
+      ]);
+    } else if (data is String) {
+      detail = data;
+    }
+    final lowerDetail = detail.toLowerCase();
+    if (lowerDetail.contains('invalid bearer token') ||
+        lowerDetail.contains('mismatch configuration')) {
+      throw const CourierApiException(_tcsBearerRejectedMessage);
+    }
+  }
 
   void _ensureOk(_Response r, CourierConnection conn, String name) {
     if (r.statusCode >= 200 && r.statusCode < 300) return;
@@ -1363,9 +1389,7 @@ class CourierApiService {
     if (name.toLowerCase().startsWith('tcs') &&
         (lowerDetail.contains('invalid bearer token') ||
             lowerDetail.contains('mismatch configuration'))) {
-      throw const CourierApiException(
-        'TCS bearer token was rejected. Regenerate/copy the full token from ENVIO Get Bearer Token, and make sure the ENVIO username, password and customer number belong to the same TCS account.',
-      );
+      throw const CourierApiException(_tcsBearerRejectedMessage);
     }
     detail = _safeMessage(detail, conn);
     throw CourierApiException(
