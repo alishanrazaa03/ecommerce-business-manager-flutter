@@ -628,7 +628,10 @@ void main() {
       final requests = <http.Request>[];
       final client = MockClient((request) async {
         requests.add(request);
-        if (request.url.path.endsWith('/auth/v1/otp')) {
+        if (request.url.path.endsWith('/rest/v1/rpc/get_email_for_username')) {
+          return http.Response('null', 200);
+        }
+        if (request.url.path.endsWith('/auth/v1/signup')) {
           return http.Response('{}', 200);
         }
         if (request.url.path.endsWith('/auth/v1/verify')) {
@@ -649,6 +652,10 @@ void main() {
         if (request.method == 'GET' &&
             request.url.path.endsWith('/rest/v1/app_user_data')) {
           return http.Response('[]', 200);
+        }
+        if (request.method == 'POST' &&
+            request.url.path.endsWith('/rest/v1/user_profiles')) {
+          return http.Response('', 201);
         }
         if (request.method == 'POST' &&
             request.url.path.endsWith('/rest/v1/app_user_data')) {
@@ -672,9 +679,13 @@ void main() {
       await store.saveConnection(conn);
 
       expect(
-        await store.sendCloudOtp(
+        await store.startCloudRegister(
           name: 'Test Seller',
+          username: 'testseller',
+          businessName: 'Test Store',
+          phone: '03001234567',
           email: 'seller@example.com',
+          password: 'secret123',
         ),
         isNull,
       );
@@ -683,6 +694,9 @@ void main() {
           name: 'Test Seller',
           email: 'seller@example.com',
           code: '123456',
+          businessName: 'Test Store',
+          phone: '03001234567',
+          username: 'testseller',
         ),
         isNull,
       );

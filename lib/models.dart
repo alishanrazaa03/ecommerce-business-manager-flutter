@@ -861,6 +861,7 @@ class AuthAccount {
 
 class AppSettings {
   String businessName;
+  String username;
   String ownerName;
   String email;
   String phone;
@@ -874,6 +875,7 @@ class AppSettings {
 
   AppSettings({
     this.businessName = '',
+    this.username = '',
     this.ownerName = '',
     this.email = '',
     this.phone = '',
@@ -901,6 +903,7 @@ class AppSettings {
 
   Map<String, dynamic> toJson() => {
     'businessName': businessName,
+    'username': username,
     'ownerName': ownerName,
     'email': email,
     'phone': phone,
@@ -915,6 +918,7 @@ class AppSettings {
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
     businessName: j['businessName'] as String? ?? '',
+    username: j['username'] as String? ?? '',
     ownerName: j['ownerName'] as String? ?? '',
     email: j['email'] as String? ?? '',
     phone: j['phone'] as String? ?? '',

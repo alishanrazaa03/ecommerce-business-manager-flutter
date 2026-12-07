@@ -169,6 +169,8 @@ class AppStore extends ChangeNotifier {
   String sessionEmail = '';
   CloudSession? cloudSession;
   String cloudStatus = '';
+  String pendingCloudEmail = '';
+  String pendingCloudUsername = '';
   bool cloudSyncing = false;
   Timer? _cloudUploadTimer;
   bool _applyingCloudData = false;
@@ -353,20 +355,86 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  Future<String?> sendCloudOtp({
+  Future<String?> startCloudRegister({
     required String name,
+    required String username,
+    required String businessName,
+    required String phone,
     required String email,
+    required String password,
   }) async {
     if (name.trim().isEmpty) return 'Please enter your full name.';
+    if (!RegExp(r'^[a-zA-Z0-9_]{3,30}$').hasMatch(username.trim())) {
+      return 'Username must be 3-30 letters, numbers or underscore.';
+    }
+    if (businessName.trim().isEmpty) {
+      return 'Please enter your business name.';
+    }
+    if (phone.trim().length < 10) return 'Please enter your mobile number.';
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
       return 'Enter a valid email address.';
     }
+    if (password.length < 6) {
+      return 'Password must be at least 6 characters.';
+    }
     try {
-      await cloud.sendEmailOtp(name: name, email: email);
-      cloudStatus = 'OTP sent to ${email.trim()}';
+      final existing = await cloud.emailForUsername(username);
+      if (existing != null &&
+          existing.toLowerCase() != email.trim().toLowerCase()) {
+        return 'This username is already taken.';
+      }
+      await cloud.registerWithPassword(
+        name: name,
+        username: username,
+        businessName: businessName,
+        phone: phone,
+        email: email,
+        password: password,
+      );
+      pendingCloudEmail = email.trim().toLowerCase();
+      pendingCloudUsername = username.trim().toLowerCase();
+      cloudStatus = 'OTP sent to $pendingCloudEmail';
       notifyListeners();
       return null;
     } catch (e) {
+      return e.toString();
+    }
+  }
+
+  Future<String?> startCloudLogin({
+    required String identifier,
+    required String password,
+  }) async {
+    if (identifier.trim().isEmpty) {
+      return 'Enter your username or email.';
+    }
+    if (password.isEmpty) return 'Enter your password.';
+    try {
+      var email = identifier.trim().toLowerCase();
+      var username = '';
+      if (!email.contains('@')) {
+        username = email;
+        final found = await cloud.emailForUsername(username);
+        if (found == null) return 'Username or password is incorrect.';
+        email = found.toLowerCase();
+      }
+      await cloud.checkPassword(email: email, password: password);
+      await cloud.sendEmailOtp(
+        name: '',
+        email: email,
+        username: username,
+        createUser: false,
+      );
+      pendingCloudEmail = email;
+      pendingCloudUsername = username;
+      cloudStatus = 'OTP sent to $email';
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final text = e.toString().toLowerCase();
+      if (text.contains('invalid') || text.contains('credentials')) {
+        return 'Username/email or password is incorrect.';
+      }
       return e.toString();
     }
   }
@@ -375,6 +443,9 @@ class AppStore extends ChangeNotifier {
     required String name,
     required String email,
     required String code,
+    String businessName = '',
+    String phone = '',
+    String username = '',
   }) async {
     if (code.trim().length < 6) return 'Enter the 6-digit OTP code.';
     try {
@@ -387,7 +458,35 @@ class AppStore extends ChangeNotifier {
           ? name.trim()
           : cloudSession!.name;
       settings.email = cloudSession!.email;
+      if (businessName.trim().isNotEmpty) {
+        settings.businessName = businessName.trim();
+      }
+      if (phone.trim().isNotEmpty) settings.phone = phone.trim();
       await syncCloudNow(downloadFirst: true);
+      // Registration details must permanently remain in the cloud profile,
+      // even if an older cloud copy was downloaded during login.
+      settings.ownerName = name.trim().isEmpty
+          ? settings.ownerName
+          : name.trim();
+      settings.email = cloudSession!.email;
+      if (businessName.trim().isNotEmpty) {
+        settings.businessName = businessName.trim();
+      }
+      if (phone.trim().isNotEmpty) settings.phone = phone.trim();
+      if (username.trim().isNotEmpty) {
+        settings.username = username.trim().toLowerCase();
+      }
+      await _save();
+      await syncCloudNow();
+      if (settings.username.isNotEmpty) {
+        await cloud.saveProfile(
+          cloudSession!,
+          username: settings.username,
+          name: settings.ownerName,
+          businessName: settings.businessName,
+          phone: settings.phone,
+        );
+      }
       notifyListeners();
       return null;
     } catch (e) {

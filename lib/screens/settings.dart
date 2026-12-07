@@ -312,10 +312,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       store.currentUserEmail,
                       style: const TextStyle(color: AppColors.cardMuted),
                     ),
+                    if (store.settings.businessName.isNotEmpty)
+                      Text(
+                        store.settings.businessName,
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      ),
+                    if (store.settings.phone.isNotEmpty)
+                      Text(
+                        store.settings.phone,
+                        style: const TextStyle(color: AppColors.cardMuted),
+                      ),
                     const SizedBox(height: 8),
                     Text(
                       store.isCloudLoggedIn
-                          ? 'Cloud account protected by email OTP'
+                          ? 'Account protected by email OTP'
                           : store.cloudConfigured
                           ? 'Local account on this device'
                           : 'Local account (cloud not configured)',
@@ -456,7 +466,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 16),
             Center(
               child: Text(
-                'Ecom Audit v1.1.0 • Free & offline-first',
+                'Ecom Audit v1.1.1 • Free & offline-first',
                 style: TextStyle(
                   color: Theme.of(context).brightness == Brightness.dark
                       ? Colors.white60

@@ -22,6 +22,10 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _businessName = TextEditingController();
+  final _username = TextEditingController();
+  final _identifier = TextEditingController();
+  final _phone = TextEditingController();
   late final TextEditingController _email;
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
@@ -35,14 +39,24 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _signUp = !widget.store.hasAccount;
+    _signUp = !widget.store.cloudConfigured && !widget.store.hasAccount;
     _email = TextEditingController(text: widget.store.currentUserEmail);
     _name.text = widget.store.currentUserName;
+    _businessName.text = widget.store.settings.businessName;
+    _phone.text = widget.store.settings.phone;
+    _username.text = widget.store.settings.username;
+    _identifier.text = widget.store.settings.username.isNotEmpty
+        ? widget.store.settings.username
+        : widget.store.currentUserEmail;
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _businessName.dispose();
+    _username.dispose();
+    _identifier.dispose();
+    _phone.dispose();
     _email.dispose();
     _password.dispose();
     _confirmPassword.dispose();
@@ -59,10 +73,19 @@ class _LoginScreenState extends State<LoginScreen> {
     String? error;
     if (widget.store.cloudConfigured) {
       if (!_otpSent) {
-        error = await widget.store.sendCloudOtp(
-          name: _name.text,
-          email: _email.text,
-        );
+        error = _signUp
+            ? await widget.store.startCloudRegister(
+                name: _name.text,
+                username: _username.text,
+                businessName: _businessName.text,
+                phone: _phone.text,
+                email: _email.text,
+                password: _password.text,
+              )
+            : await widget.store.startCloudLogin(
+                identifier: _identifier.text,
+                password: _password.text,
+              );
         if (!mounted) return;
         setState(() {
           _busy = false;
@@ -73,8 +96,11 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       error = await widget.store.verifyCloudOtp(
         name: _name.text,
-        email: _email.text,
+        email: widget.store.pendingCloudEmail,
         code: _otp.text,
+        businessName: _businessName.text,
+        phone: _phone.text,
+        username: _signUp ? _username.text : widget.store.pendingCloudUsername,
       );
     } else {
       error = _signUp
@@ -133,7 +159,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 28),
                 Text(
                   widget.store.cloudConfigured
-                      ? 'Cloud Account'
+                      ? _signUp
+                            ? 'Register'
+                            : 'Login'
                       : _signUp
                       ? 'Create Account'
                       : 'Welcome Back',
@@ -149,15 +177,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   widget.store.cloudConfigured
                       ? _otpSent
                             ? 'Enter the OTP code sent to your email'
-                            : 'Login securely with an email OTP code'
+                            : _signUp
+                            ? 'Register your account'
+                            : 'Login with username/email and password'
                       : _signUp
                       ? 'Create your account on this device'
                       : 'Sign in to continue',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70),
                 ),
-                const SizedBox(height: 28),
-                if (_signUp || widget.store.cloudConfigured) ...[
+                const SizedBox(height: 20),
+                if (_signUp) ...[
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
@@ -169,24 +199,79 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: _decoration(
-                    'Email Address',
-                    Icons.alternate_email,
+                if (_signUp && widget.store.cloudConfigured) ...[
+                  TextFormField(
+                    controller: _username,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: _decoration(
+                      'Username',
+                      Icons.account_circle_outlined,
+                    ),
+                    validator: (v) => (v == null || v.trim().length < 3)
+                        ? 'Username is required'
+                        : null,
                   ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return 'Email address is required';
-                    }
-                    if (!v.contains('@') || !v.contains('.')) {
-                      return 'Enter a valid email';
-                    }
-                    return null;
-                  },
-                ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _businessName,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: _decoration(
+                      'Business Name',
+                      Icons.storefront_outlined,
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Business name is required'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: _decoration(
+                      'Mobile Number',
+                      Icons.phone_outlined,
+                    ),
+                    validator: (v) => (v == null || v.trim().length < 10)
+                        ? 'Enter your mobile number'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (widget.store.cloudConfigured && !_signUp && !_otpSent) ...[
+                  TextFormField(
+                    controller: _identifier,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: _decoration(
+                      'Username or Email',
+                      Icons.person_outline,
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Username or email is required'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (!widget.store.cloudConfigured || _signUp)
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: _decoration(
+                      'Email Address',
+                      Icons.alternate_email,
+                    ),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) {
+                        return 'Email address is required';
+                      }
+                      if (!v.contains('@') || !v.contains('.')) {
+                        return 'Enter a valid email';
+                      }
+                      return null;
+                    },
+                  ),
                 const SizedBox(height: 14),
                 if (widget.store.cloudConfigured && _otpSent) ...[
                   TextFormField(
@@ -214,7 +299,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: const Text('Use a different email / resend OTP'),
                   ),
                 ],
-                if (!widget.store.cloudConfigured) ...[
+                if (!_otpSent) ...[
                   TextFormField(
                     controller: _password,
                     obscureText: _obscure,
@@ -309,8 +394,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       : Text(
                           widget.store.cloudConfigured
                               ? (_otpSent
-                                    ? 'Verify OTP & Login'
-                                    : 'Send OTP Code')
+                                    ? 'Verify OTP'
+                                    : _signUp
+                                    ? 'Register'
+                                    : 'Login')
                               : _signUp
                               ? 'Sign Up'
                               : 'Login',
@@ -319,13 +406,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 18),
                 Text(
                   widget.store.cloudConfigured
-                      ? 'Your account is protected by email OTP. Business data syncs securely to your own cloud account; courier credentials stay on this device.'
+                      ? 'Your details are saved securely in your account. Courier credentials stay on this device.'
                       : 'Your account and business data stay on this device.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
                 const SizedBox(height: 18),
-                if (!widget.store.cloudConfigured)
+                if (!_otpSent)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -348,7 +435,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         child: Text(
-                          _signUp ? 'Login' : 'Sign Up',
+                          _signUp ? 'Login' : 'Register',
                           style: const TextStyle(
                             color: AppColors.primaryLight,
                             fontWeight: FontWeight.w700,

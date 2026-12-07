@@ -209,14 +209,94 @@ class SupabaseCloudService {
   Future<void> sendEmailOtp({
     required String name,
     required String email,
+    String businessName = '',
+    String phone = '',
+    String username = '',
+    bool createUser = true,
   }) async {
     await _request(
       'POST',
       '/auth/v1/otp',
       body: {
         'email': email.trim().toLowerCase(),
-        'create_user': true,
-        'data': {'name': name.trim()},
+        'create_user': createUser,
+        'data': {
+          'name': name.trim(),
+          'business_name': businessName.trim(),
+          'phone': phone.trim(),
+          'username': username.trim().toLowerCase(),
+        },
+      },
+    );
+  }
+
+  Future<void> registerWithPassword({
+    required String name,
+    required String username,
+    required String businessName,
+    required String phone,
+    required String email,
+    required String password,
+  }) async {
+    await _request(
+      'POST',
+      '/auth/v1/signup',
+      body: {
+        'email': email.trim().toLowerCase(),
+        'password': password,
+        'data': {
+          'name': name.trim(),
+          'username': username.trim().toLowerCase(),
+          'business_name': businessName.trim(),
+          'phone': phone.trim(),
+        },
+      },
+    );
+  }
+
+  Future<void> checkPassword({
+    required String email,
+    required String password,
+  }) async {
+    await _request(
+      'POST',
+      '/auth/v1/token?grant_type=password',
+      body: {'email': email.trim().toLowerCase(), 'password': password},
+    );
+  }
+
+  Future<String?> emailForUsername(String username) async {
+    final data = await _request(
+      'POST',
+      '/rest/v1/rpc/get_email_for_username',
+      body: {'p_username': username.trim().toLowerCase()},
+    );
+    if (data is String && data.isNotEmpty) return data;
+    return null;
+  }
+
+  Future<void> saveProfile(
+    CloudSession session, {
+    required String username,
+    required String name,
+    required String businessName,
+    required String phone,
+  }) async {
+    await _request(
+      'POST',
+      '/rest/v1/user_profiles?on_conflict=user_id',
+      accessToken: session.accessToken,
+      extraHeaders: const {
+        'Prefer': 'resolution=merge-duplicates,return=minimal',
+      },
+      body: {
+        'user_id': session.userId,
+        'username': username.trim().toLowerCase(),
+        'email': session.email,
+        'display_name': name.trim(),
+        'business_name': businessName.trim(),
+        'phone': phone.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       },
     );
   }
@@ -226,15 +306,28 @@ class SupabaseCloudService {
     required String email,
     required String code,
   }) async {
-    final data = await _request(
-      'POST',
-      '/auth/v1/verify',
-      body: {
-        'type': 'email',
-        'email': email.trim().toLowerCase(),
-        'token': code.trim(),
-      },
-    );
+    dynamic data;
+    try {
+      data = await _request(
+        'POST',
+        '/auth/v1/verify',
+        body: {
+          'type': 'email',
+          'email': email.trim().toLowerCase(),
+          'token': code.trim(),
+        },
+      );
+    } on CloudException {
+      data = await _request(
+        'POST',
+        '/auth/v1/verify',
+        body: {
+          'type': 'signup',
+          'email': email.trim().toLowerCase(),
+          'token': code.trim(),
+        },
+      );
+    }
     final session = _sessionFrom(data, fallbackName: name);
     await saveSession(session);
     return session;
