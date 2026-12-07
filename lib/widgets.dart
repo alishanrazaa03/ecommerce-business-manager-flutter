@@ -78,6 +78,7 @@ class StatCard extends StatelessWidget {
   final String? trend;
   final bool trendUp;
   final Color? backgroundColor;
+  final VoidCallback? onTap;
 
   const StatCard({
     super.key,
@@ -88,62 +89,67 @@ class StatCard extends StatelessWidget {
     this.trend,
     this.trendUp = true,
     this.backgroundColor,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return Card(
       color: backgroundColor,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 18, color: AppColors.primary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.cardMuted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: valueColor ?? AppColors.cardText,
-              ),
-            ),
-            if (trend != null) ...[
-              const SizedBox(height: 4),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
                 children: [
-                  Icon(
-                    trendUp ? Icons.arrow_upward : Icons.arrow_downward,
-                    size: 13,
-                    color: trendUp ? AppColors.success : AppColors.danger,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    trend!,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: trendUp ? AppColors.success : AppColors.danger,
+                  Icon(icon, size: 18, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.cardMuted,
+                      ),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: valueColor ?? AppColors.cardText,
+                ),
+              ),
+              if (trend != null) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      trendUp ? Icons.arrow_upward : Icons.arrow_downward,
+                      size: 13,
+                      color: trendUp ? AppColors.success : AppColors.danger,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      trend!,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: trendUp ? AppColors.success : AppColors.danger,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -1,0 +1,320 @@
+// Detail opened by tapping any Dashboard block. Uses the Dashboard date and
+// courier filters, so All shows every courier and a selected courier shows
+// only that courier's parcels/payment rows.
+import 'package:material_ui/material_ui.dart';
+
+import '../models.dart';
+import '../store.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+class DashboardDetailScreen extends StatelessWidget {
+  final AppStore store;
+  final String title;
+  final String mode;
+  const DashboardDetailScreen({
+    super.key,
+    required this.store,
+    required this.title,
+    required this.mode,
+  });
+
+  List<Parcel> _parcels() {
+    final all = store.filteredParcels.toList()
+      ..sort((a, b) => b.bookingDate.compareTo(a.bookingDate));
+    return switch (mode) {
+      'delivered' => all.where((p) => p.status == 'delivered').toList(),
+      'returned' => all.where((p) => p.status == 'returned').toList(),
+      'pending' =>
+        all
+            .where(
+              (p) => p.status == 'booked' || p.status == 'delivery_attempted',
+            )
+            .toList(),
+      'in_transit' =>
+        all
+            .where(
+              (p) => [
+                'in_transit',
+                'out_for_delivery',
+                'picked_up',
+                'return_in_transit',
+              ].contains(p.status),
+            )
+            .toList(),
+      'total_cod' => all.where((p) => p.status == 'delivered').toList(),
+      'payment_received' =>
+        all
+            .where(
+              (p) =>
+                  p.status == 'delivered' &&
+                  (p.paymentStatus == 'settled' || p.settlementAmount > 0),
+            )
+            .toList(),
+      'payment_remaining' =>
+        all
+            .where(
+              (p) => p.status == 'delivered' && p.paymentStatus != 'settled',
+            )
+            .toList(),
+      'courier_charges' => all.where((p) => p.deliveryCharges > 0).toList(),
+      'return_charges' => all.where((p) => p.returnCharges > 0).toList(),
+      'net_profit' =>
+        all
+            .where((p) => p.status == 'delivered' || p.status == 'returned')
+            .toList(),
+      _ => all,
+    };
+  }
+
+  double _sum(List<Parcel> ps, double Function(Parcel) f) =>
+      ps.fold(0, (a, p) => a + f(p));
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final currency = store.settings.currency;
+        final parcels = _parcels();
+        final orders = store.filteredOrders
+            .where((o) => o.status == 'delivered')
+            .toList();
+        final expenses = store.filteredExpenses.toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+        final stats = store.stats;
+        return Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                '${store.dateFilterLabel} • Courier: ${store.courierFilter}',
+                style: const TextStyle(color: AppColors.cardMuted),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      if (mode == 'product_cost') ...[
+                        MoneyRow('Delivered orders', orders.length.toDouble()),
+                        MoneyRow(
+                          'Product + packing cost',
+                          stats.productCost,
+                          bold: true,
+                        ),
+                      ] else if (mode == 'ad_expenses') ...[
+                        MoneyRow('Expense records', expenses.length.toDouble()),
+                        MoneyRow(
+                          'Total ad expenses',
+                          stats.adExpenses,
+                          bold: true,
+                        ),
+                      ] else ...[
+                        MoneyRow('Parcels', parcels.length.toDouble()),
+                        MoneyRow(
+                          'Total COD',
+                          _sum(parcels, (p) => p.codAmount),
+                        ),
+                        MoneyRow(
+                          'Delivery charges',
+                          -_sum(parcels, (p) => p.deliveryCharges),
+                        ),
+                        MoneyRow(
+                          'Return charges',
+                          -_sum(parcels, (p) => p.returnCharges),
+                        ),
+                        MoneyRow('Tax', -_sum(parcels, (p) => p.tax)),
+                        MoneyRow(
+                          'Net payable',
+                          _sum(
+                            parcels,
+                            (p) =>
+                                (p.status == 'delivered' ? p.codAmount : 0) -
+                                p.deliveryCharges -
+                                p.returnCharges -
+                                p.tax,
+                          ),
+                          bold: true,
+                        ),
+                        MoneyRow(
+                          'Settlement received',
+                          _sum(parcels, (p) => p.settlementAmount),
+                        ),
+                      ],
+                      if (mode == 'net_profit') ...[
+                        const Divider(),
+                        MoneyRow('Gross profit', stats.grossProfit),
+                        MoneyRow('Product cost', -stats.productCost),
+                        MoneyRow('Ad expenses', -stats.adExpenses),
+                        MoneyRow('Net profit', stats.netProfit, bold: true),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (mode == 'product_cost')
+                if (orders.isEmpty)
+                  const EmptyState(
+                    icon: Icons.shopping_bag,
+                    title: 'No delivered orders',
+                    message: 'No product cost in the selected period.',
+                  )
+                else
+                  for (final o in orders)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        title: Text(
+                          o.customerName.isEmpty ? o.orderId : o.customerName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.cardText,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${o.productName} × ${o.quantity}\nBooked with ${o.courier} • ${o.trackingNumber}\nProduct: ${money(o.productCost * o.quantity, currency)} • Packing: ${money(o.packingCost * o.quantity, currency)}',
+                          style: const TextStyle(color: AppColors.cardMuted),
+                        ),
+                        trailing: Text(
+                          money(
+                            (o.productCost + o.packingCost) * o.quantity,
+                            currency,
+                          ),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.cardText,
+                          ),
+                        ),
+                      ),
+                    )
+              else if (mode == 'ad_expenses')
+                if (expenses.isEmpty)
+                  const EmptyState(
+                    icon: Icons.campaign,
+                    title: 'No ad expenses',
+                    message: 'No ad expense in the selected period.',
+                  )
+                else
+                  for (final e in expenses)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        title: Text(
+                          e.type,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.cardText,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${e.date}${e.note.isEmpty ? '' : ' • ${e.note}'}',
+                          style: const TextStyle(color: AppColors.cardMuted),
+                        ),
+                        trailing: Text(
+                          money(e.amount, currency),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.cardText,
+                          ),
+                        ),
+                      ),
+                    )
+              else if (parcels.isEmpty)
+                const EmptyState(
+                  icon: Icons.local_shipping,
+                  title: 'No parcels',
+                  message: 'No parcel matches this section and filters.',
+                )
+              else
+                for (final p in parcels) _parcelCard(p, currency),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _parcelCard(Parcel p, String currency) {
+    final net =
+        (p.status == 'delivered' ? p.codAmount : 0) -
+        p.deliveryCharges -
+        p.returnCharges -
+        p.tax;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    p.consignee.isEmpty ? 'Customer' : p.consignee,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.cardText,
+                    ),
+                  ),
+                ),
+                statusChip(p.status),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'CN: ${p.cn}${p.orderRef.isEmpty ? '' : ' • Order: ${p.orderRef}'}',
+              style: const TextStyle(color: AppColors.cardMuted),
+            ),
+            Text(
+              'Booked with ${p.courier}',
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (p.phone.isNotEmpty || p.city.isNotEmpty)
+              Text(
+                [p.phone, p.city].where((e) => e.isNotEmpty).join(' • '),
+                style: const TextStyle(color: AppColors.cardMuted),
+              ),
+            if (p.address.isNotEmpty)
+              Text(
+                p.address,
+                style: const TextStyle(color: AppColors.cardMuted),
+              ),
+            Text(
+              'Booked: ${p.bookingDate}'
+              '${p.deliveryDate == null ? '' : ' • Delivered: ${p.deliveryDate}'}'
+              '${p.returnDate == null ? '' : ' • Returned: ${p.returnDate}'}',
+              style: const TextStyle(color: AppColors.cardMuted),
+            ),
+            if (p.rawStatus.isNotEmpty)
+              Text(
+                'Courier status: ${p.rawStatus}',
+                style: const TextStyle(color: AppColors.cardMuted),
+              ),
+            const Divider(),
+            MoneyRow('COD amount', p.codAmount),
+            MoneyRow('Delivery charges', -p.deliveryCharges),
+            MoneyRow('Return charges', -p.returnCharges),
+            MoneyRow('Tax', -p.tax),
+            MoneyRow('Net payable', net, bold: true),
+            MoneyRow('Settlement received', p.settlementAmount),
+            Text(
+              'Payment: ${p.paymentStatus}'
+              '${p.settlementDate == null ? '' : ' • ${p.settlementDate}'}'
+              '${p.settlementReference.isEmpty ? '' : ' • Ref: ${p.settlementReference}'}',
+              style: const TextStyle(color: AppColors.cardMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

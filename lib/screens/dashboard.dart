@@ -6,6 +6,7 @@ import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'dashboard_detail.dart';
 
 class DashboardScreen extends StatefulWidget {
   final AppStore store;
@@ -33,6 +34,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     'Custom Range',
     'All Time',
   ];
+
+  void _openDetail(BuildContext context, String title, String mode) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DashboardDetailScreen(
+          store: widget.store,
+          title: title,
+          mode: mode,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -157,12 +171,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 StatCard(
                   label: 'Total Parcels Booked',
+                  onTap: () =>
+                      _openDetail(context, 'Total Parcels Booked', 'total'),
                   value: '${st.totalBooked}',
                   icon: Icons.inventory_2,
                   backgroundColor: const Color(0xFFE8F0FE),
                 ),
                 StatCard(
                   label: 'Delivered Parcels',
+                  onTap: () =>
+                      _openDetail(context, 'Delivered Parcels', 'delivered'),
                   value: '${st.delivered}',
                   icon: Icons.check_circle,
                   valueColor: AppColors.success,
@@ -170,6 +188,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 StatCard(
                   label: 'Returned Parcels',
+                  onTap: () =>
+                      _openDetail(context, 'Returned Parcels', 'returned'),
                   value: '${st.returned}',
                   icon: Icons.keyboard_return,
                   valueColor: AppColors.danger,
@@ -177,18 +197,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 StatCard(
                   label: 'Pending',
+                  onTap: () => _openDetail(context, 'Pending', 'pending'),
                   value: '${st.pending}',
                   icon: Icons.hourglass_empty,
                   backgroundColor: const Color(0xFFFFF4E5),
                 ),
                 StatCard(
                   label: 'Total COD',
+                  onTap: () => _openDetail(context, 'Total COD', 'total_cod'),
                   value: money(st.totalCod, store.settings.currency),
                   icon: Icons.payments,
                   backgroundColor: const Color(0xFFFFEDE0),
                 ),
                 StatCard(
                   label: 'Payment Received',
+                  onTap: () => _openDetail(
+                    context,
+                    'Payment Received',
+                    'payment_received',
+                  ),
                   value: money(st.codReceived, store.settings.currency),
                   icon: Icons.account_balance_wallet,
                   valueColor: AppColors.success,
@@ -196,11 +223,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 StatCard(
                   label: 'In Transit',
+                  onTap: () => _openDetail(context, 'In Transit', 'in_transit'),
                   value: '${st.inTransit}',
                   icon: Icons.local_shipping,
                 ),
                 StatCard(
                   label: 'Payment Remaining',
+                  onTap: () => _openDetail(
+                    context,
+                    'Payment Remaining',
+                    'payment_remaining',
+                  ),
                   value: money(st.codPending, store.settings.currency),
                   icon: Icons.pending_actions,
                   valueColor: st.codPending > 0
@@ -209,26 +242,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 StatCard(
                   label: 'Courier Charges',
+                  onTap: () => _openDetail(
+                    context,
+                    'Courier Charges',
+                    'courier_charges',
+                  ),
                   value: money(st.courierCharges, store.settings.currency),
                   icon: Icons.local_shipping_outlined,
                 ),
                 StatCard(
                   label: 'Return Charges',
+                  onTap: () =>
+                      _openDetail(context, 'Return Charges', 'return_charges'),
                   value: money(st.returnCharges, store.settings.currency),
                   icon: Icons.undo,
                 ),
                 StatCard(
                   label: 'Product Cost',
+                  onTap: () =>
+                      _openDetail(context, 'Product Cost', 'product_cost'),
                   value: money(st.productCost, store.settings.currency),
                   icon: Icons.shopping_bag,
                 ),
                 StatCard(
                   label: 'Ad Expenses',
+                  onTap: () =>
+                      _openDetail(context, 'Ad Expenses', 'ad_expenses'),
                   value: money(st.adExpenses, store.settings.currency),
                   icon: Icons.campaign,
                 ),
                 StatCard(
                   label: 'Net Profit',
+                  onTap: () => _openDetail(context, 'Net Profit', 'net_profit'),
                   value: money(st.netProfit, store.settings.currency),
                   icon: Icons.trending_up,
                   valueColor: st.netProfit >= 0
