@@ -56,7 +56,9 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
                     p.cn.toLowerCase().contains(q) ||
                     p.consignee.toLowerCase().contains(q) ||
                     p.orderRef.toLowerCase().contains(q) ||
-                    p.city.toLowerCase().contains(q),
+                    p.city.toLowerCase().contains(q) ||
+                    p.phone.contains(q) ||
+                    p.address.toLowerCase().contains(q),
               )
               .toList();
         }
@@ -208,7 +210,7 @@ class _ShipmentsScreenState extends State<ShipmentsScreen> {
                               ),
                               subtitle: Text(
                                 [
-                                  '${p.consignee} • ${p.city} • ${p.bookingDate}${isStuck ? ' • STUCK >7 days' : ''}',
+                                  '${p.consignee} • ${p.phone} • ${p.city} • ${p.bookingDate}${isStuck ? ' • STUCK >7 days' : ''}',
                                   if (p.rawStatus.isNotEmpty)
                                     'Courier: ${p.rawStatus}',
                                   'Payment: ${p.paymentStatus}${p.settlementReference.isEmpty ? '' : ' • ${p.settlementReference}'}',
@@ -376,6 +378,7 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
   late final TextEditingController _date;
   late final TextEditingController _consignee;
   late final TextEditingController _phone;
+  late final TextEditingController _address;
   late final TextEditingController _city;
   late final TextEditingController _cod;
   late final TextEditingController _deliveryCharges;
@@ -400,6 +403,7 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
     );
     _consignee = TextEditingController(text: e?.consignee ?? '');
     _phone = TextEditingController(text: e?.phone ?? '');
+    _address = TextEditingController(text: e?.address ?? '');
     _city = TextEditingController(text: e?.city ?? '');
     _cod = TextEditingController(
       text: e == null ? '' : e.codAmount.toStringAsFixed(0),
@@ -434,6 +438,7 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
       _date,
       _consignee,
       _phone,
+      _address,
       _city,
       _cod,
       _deliveryCharges,
@@ -458,6 +463,7 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
       bookingDate: _date.text,
       consignee: _consignee.text.trim(),
       phone: _phone.text.trim(),
+      address: _address.text.trim(),
       city: _city.text.trim(),
       courier: _courier,
       status: _status,
@@ -527,6 +533,7 @@ class _ParcelFormScreenState extends State<ParcelFormScreen> {
               label: 'Consignee Phone',
               keyboardType: TextInputType.phone,
             ),
+            AppTextField(controller: _address, label: 'Customer Address'),
             AppTextField(
               controller: _city,
               label: 'Destination City',

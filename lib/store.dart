@@ -598,6 +598,12 @@ class AppStore extends ChangeNotifier {
       'consignment name eng',
       'customer name',
     ]);
+    final addressI = col([
+      'address',
+      'customer address',
+      'consignee address',
+      'consignment address',
+    ]);
     final phoneI = col([
       'phone',
       'consignee phone',
@@ -696,6 +702,9 @@ class AppStore extends ChangeNotifier {
         parcel.consignee = cell(row, consigneeI);
       }
       if (cell(row, phoneI).isNotEmpty) parcel.phone = cell(row, phoneI);
+      if (cell(row, addressI).isNotEmpty) {
+        parcel.address = cell(row, addressI);
+      }
       if (cell(row, cityI).isNotEmpty) parcel.city = cell(row, cityI);
       final rawStatus = cell(row, statusI);
       if (rawStatus.isNotEmpty) {
@@ -1146,6 +1155,7 @@ class AppStore extends ChangeNotifier {
     if (update.history.isNotEmpty) parcel.trackingHistory = update.history;
     if (update.consignee.isNotEmpty) parcel.consignee = update.consignee;
     if (update.phone.isNotEmpty) parcel.phone = update.phone;
+    if (update.address.isNotEmpty) parcel.address = update.address;
     if (update.city.isNotEmpty) parcel.city = update.city;
     if (update.orderRef.isNotEmpty) parcel.orderRef = update.orderRef;
     if (update.bookingDate.isNotEmpty) parcel.bookingDate = update.bookingDate;
@@ -1348,6 +1358,8 @@ class AppStore extends ChangeNotifier {
         'ref',
         'booking_date',
         'consignee',
+        'phone',
+        'address',
         'city',
         'courier',
         'status',
@@ -1365,6 +1377,8 @@ class AppStore extends ChangeNotifier {
           p.orderRef,
           p.bookingDate,
           p.consignee,
+          p.phone,
+          p.address,
           p.city,
           p.courier,
           p.status,

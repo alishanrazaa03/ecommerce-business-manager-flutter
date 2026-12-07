@@ -14,6 +14,7 @@ class CourierParcelUpdate {
   final String status;
   final String consignee;
   final String phone;
+  final String address;
   final String city;
   final String orderRef;
   final String bookingDate;
@@ -35,6 +36,7 @@ class CourierParcelUpdate {
     required this.status,
     this.consignee = '',
     this.phone = '',
+    this.address = '',
     this.city = '',
     this.orderRef = '',
     this.bookingDate = '',
@@ -514,6 +516,7 @@ class CourierApiService {
                 status: 'booked',
                 consignee: _string(map, const ['consignment_name_eng']),
                 phone: _string(map, const ['consignment_phone']),
+                address: _string(map, const ['consignment_address']),
                 city: _string(map, const ['destination_city_name']),
                 orderRef: _string(map, const ['booked_packet_order_id']),
                 bookingDate: _dateString(map, const ['booking_date']) ?? '',
@@ -725,6 +728,7 @@ class CourierApiService {
       status: status,
       consignee: _string(detail, const ['ConsigneeName']),
       phone: _string(detail, const ['ContactNo']),
+      address: _string(detail, const ['DeliveryAddress', 'Address']),
       city: _string(detail, const ['DestinationCity']),
       orderRef: _string(detail, const ['OrderId', 'OrderID']),
       bookingDate: _dateString(detail, const ['BookingDate']) ?? '',
@@ -1384,6 +1388,7 @@ class CourierApiService {
         status: status,
         consignee: _string(latest, const ['ConsigneeName']),
         phone: _string(latest, const ['ContactNo']),
+        address: _string(latest, const ['ConsigneeAddress']),
         city: _string(latest, const ['ConsigneeCity', 'DestBranch']),
         bookingDate:
             _dateString(callEvents.first, const ['TransactionDate']) ?? '',

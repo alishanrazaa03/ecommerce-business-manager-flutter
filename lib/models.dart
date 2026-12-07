@@ -314,6 +314,7 @@ class Parcel {
   String bookingDate;
   String consignee;
   String phone;
+  String address;
   String city;
   String courier;
   String status;
@@ -340,6 +341,7 @@ class Parcel {
     String? bookingDate,
     this.consignee = '',
     this.phone = '',
+    this.address = '',
     this.city = '',
     this.courier = 'TCS',
     this.status = 'booked',
@@ -370,6 +372,7 @@ class Parcel {
     'bookingDate': bookingDate,
     'consignee': consignee,
     'phone': phone,
+    'address': address,
     'city': city,
     'courier': courier,
     'status': status,
@@ -397,6 +400,7 @@ class Parcel {
     bookingDate: j['bookingDate'] as String? ?? '',
     consignee: j['consignee'] as String? ?? '',
     phone: j['phone'] as String? ?? '',
+    address: j['address'] as String? ?? '',
     city: j['city'] as String? ?? '',
     courier: j['courier'] as String? ?? 'TCS',
     status: j['status'] as String? ?? 'booked',
