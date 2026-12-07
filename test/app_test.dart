@@ -15,7 +15,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<AppStore> freshStore() async {
   SharedPreferences.setMockInitialValues({});
-  return AppStore.create();
+  final prefs = await SharedPreferences.getInstance();
+  return AppStore(
+    prefs,
+    cloud: SupabaseCloudService(
+      url: '',
+      anonKey: '',
+      tokenStore: MemoryCloudTokenStore(),
+    ),
+  );
 }
 
 /// Walk through Splash -> local Sign Up/Login.

@@ -102,11 +102,22 @@ class SupabaseCloudService {
     String? anonKey,
     CloudTokenStore? tokenStore,
   }) : _client = client ?? http.Client(),
-       url = (url ?? const String.fromEnvironment('SUPABASE_URL'))
-           .trim()
-           .replaceAll(RegExp(r'/+$'), ''),
-       anonKey = (anonKey ?? const String.fromEnvironment('SUPABASE_ANON_KEY'))
-           .trim(),
+       url =
+           (url ??
+                   const String.fromEnvironment(
+                     'SUPABASE_URL',
+                     defaultValue: 'https://etujzghjshalgdfivzsp.supabase.co',
+                   ))
+               .trim()
+               .replaceAll(RegExp(r'/+$'), ''),
+       anonKey =
+           (anonKey ??
+                   const String.fromEnvironment(
+                     'SUPABASE_ANON_KEY',
+                     defaultValue:
+                         'sb_publishable_sv2Z9UdzkqfA39tFyAF_AQ__Ak62c6_',
+                   ))
+               .trim(),
        tokenStore = tokenStore ?? SecureCloudTokenStore();
 
   bool get configured => url.isNotEmpty && anonKey.isNotEmpty;
@@ -241,9 +252,9 @@ class SupabaseCloudService {
   }
 
   Future<CloudSession?> restoreSession() async {
-    final raw = await tokenStore.read();
-    if (raw == null || raw.isEmpty) return null;
     try {
+      final raw = await tokenStore.read();
+      if (raw == null || raw.isEmpty) return null;
       var session = CloudSession.fromJson(
         (jsonDecode(raw) as Map).cast<String, dynamic>(),
       );
@@ -254,7 +265,9 @@ class SupabaseCloudService {
       }
       return session;
     } catch (_) {
-      await tokenStore.delete();
+      try {
+        await tokenStore.delete();
+      } catch (_) {}
       return null;
     }
   }
