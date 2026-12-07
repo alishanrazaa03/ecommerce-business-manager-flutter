@@ -792,7 +792,7 @@ class AppStore extends ChangeNotifier {
 
     int count(String s) => ps.where((p) => p.status == s).length;
     final delivered = count('delivered');
-    final returned = count('returned');
+    final returned = count('returned') + count('return_in_transit');
     final inTransit = count('in_transit');
     final pending = count('booked');
 
@@ -801,7 +801,11 @@ class AppStore extends ChangeNotifier {
     final deliveredCod = sum(deliveredParcels.map((p) => p.codAmount));
     final totalCod = sum(ps.map((p) => p.codAmount));
     final returnedCod = sum(
-      ps.where((p) => p.status == 'returned').map((p) => p.codAmount),
+      ps
+          .where(
+            (p) => p.status == 'returned' || p.status == 'return_in_transit',
+          )
+          .map((p) => p.codAmount),
     );
     final paymentRecordsTotal = sum(pays.map((p) => p.amount));
     final settledParcelTotal = sum(
@@ -1444,6 +1448,21 @@ class AppStore extends ChangeNotifier {
   Future<void> deleteAdjustment(String id) async {
     adjustments.removeWhere((a) => a.id == id);
     await persist();
+  }
+
+  Future<Parcel?> markInventoryReceived(String code) async {
+    final clean = code.trim().toLowerCase();
+    for (final parcel in parcels) {
+      if (parcel.cn.trim().toLowerCase() == clean ||
+          parcel.orderRef.trim().toLowerCase() == clean) {
+        parcel.inventoryReceived = true;
+        parcel.inventoryReceivedDate = dateKey(DateTime.now());
+        if (parcel.status == 'return_in_transit') parcel.status = 'returned';
+        await persist();
+        return parcel;
+      }
+    }
+    return null;
   }
 
   Future<void> saveExpense(Expense e) async {

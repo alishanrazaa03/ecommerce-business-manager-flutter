@@ -25,7 +25,7 @@ class DashboardDetailScreen extends StatelessWidget {
       ..sort((a, b) => b.bookingDate.compareTo(a.bookingDate));
     return switch (mode) {
       'delivered' => all.where((p) => p.status == 'delivered').toList(),
-      'returned' => all.where((p) => p.status == 'returned').toList(),
+      'returned' => all.where((p) => p.status == 'returned' || p.status == 'return_in_transit').toList(),
       'pending' => all.where((p) => p.status == 'booked').toList(),
       'in_transit' => all.where((p) => p.status == 'in_transit').toList(),
       'total_cod' => all,

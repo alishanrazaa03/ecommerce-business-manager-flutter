@@ -353,6 +353,8 @@ class Parcel {
   int productQuantity;
   double productCost;
   double packingCost;
+  bool inventoryReceived;
+  String? inventoryReceivedDate;
 
   Parcel({
     required this.id,
@@ -385,6 +387,8 @@ class Parcel {
     this.productQuantity = 1,
     this.productCost = 0,
     this.packingCost = 0,
+    this.inventoryReceived = false,
+    this.inventoryReceivedDate,
   }) : trackingHistory = trackingHistory ?? [],
        bookingDate = bookingDate ?? dateKey(DateTime.now());
 
@@ -421,6 +425,8 @@ class Parcel {
     'productQuantity': productQuantity,
     'productCost': productCost,
     'packingCost': packingCost,
+    'inventoryReceived': inventoryReceived,
+    'inventoryReceivedDate': inventoryReceivedDate,
   };
 
   factory Parcel.fromJson(Map<String, dynamic> j) => Parcel(
@@ -456,6 +462,8 @@ class Parcel {
     productQuantity: (j['productQuantity'] as num?)?.toInt() ?? 1,
     productCost: toDouble(j['productCost']),
     packingCost: toDouble(j['packingCost']),
+    inventoryReceived: j['inventoryReceived'] as bool? ?? false,
+    inventoryReceivedDate: j['inventoryReceivedDate'] as String?,
   );
 }
 

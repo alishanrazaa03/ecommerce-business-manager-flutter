@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/admin.dart';
 import 'screens/couriers.dart';
 import 'screens/dashboard.dart';
+import 'screens/inventory.dart';
 import 'screens/login.dart';
 import 'screens/notifications.dart';
 import 'screens/orders.dart';
@@ -314,6 +315,23 @@ class MoreScreen extends StatelessWidget {
         ),
         _moreTile(
           context,
+          Icons.qr_code_scanner,
+          'Inventory Management',
+          'Scan returned parcels and track received stock',
+          () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _SubPage(
+                  title: 'Inventory Management',
+                  child: InventoryScreen(store: store),
+                ),
+              ),
+            );
+          },
+        ),
+        _moreTile(
+          context,
           Icons.local_shipping,
           'Courier Connect',
           'Connect TCS, PostEx, Leopards and more',
@@ -455,7 +473,7 @@ class MoreScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Center(
           child: Text(
-            'Ecom Audit v1.3.3',
+            'Ecom Audit v1.3.4',
             style: TextStyle(
               color: Theme.of(context).brightness == Brightness.dark
                   ? Colors.white60
@@ -636,7 +654,7 @@ class _ProfileDrawer extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Ecom Audit v1.3.3',
+              'Ecom Audit v1.3.4',
               style: TextStyle(
                 color: Theme.of(context).brightness == Brightness.dark
                     ? Colors.white60

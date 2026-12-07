@@ -1035,7 +1035,9 @@ void main() {
       expect(find.text('Daily Sales'), findsOneWidget);
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
-      expect(find.text('Courier History'), findsOneWidget);
+      expect(find.text('Inventory Management'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Courier History'));
       await tester.pumpAndSettle();
       expect(find.text('No parcels yet'), findsOneWidget);
