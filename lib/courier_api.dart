@@ -526,9 +526,11 @@ class CourierApiService {
           }
         }
       } catch (e) {
-        errors.add(
-          'Leopards parcel list ${dateKey(start)}: ${_errorText(e, conn)}',
-        );
+        final message = _errorText(e, conn);
+        // Empty historical months are normal during full-history sync.
+        if (!message.toLowerCase().contains('no booked packet')) {
+          errors.add('Leopards parcel list ${dateKey(start)}: $message');
+        }
       }
       start = end.add(const Duration(days: 1));
     }

@@ -1539,7 +1539,7 @@ class AppStore extends ChangeNotifier {
     await persist();
   }
 
-  /// In-app alerts computed from current data (shown on Dashboard).
+  /// In-app alerts computed from current data (shown in Notifications).
   List<String> get alerts {
     final out = <String>[];
     if (!settings.notifications['outstanding']!) {
@@ -1548,7 +1548,9 @@ class AppStore extends ChangeNotifier {
     for (final c in couriers) {
       final a = auditFor(c);
       if (a.outstanding > 0) {
-        out.add('$c owes ${a.outstanding.toStringAsFixed(0)} outstanding COD.');
+        out.add(
+          '$c payment remaining: PKR ${a.outstanding.toStringAsFixed(0)}.',
+        );
       }
     }
     if (settings.notifications['shipment_delayed']! &&
