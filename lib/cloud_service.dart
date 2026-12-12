@@ -409,6 +409,8 @@ class SupabaseCloudService {
   Future<void> saveSession(CloudSession session) =>
       tokenStore.write(jsonEncode(session.toJson()));
 
+  Future<void> clearSavedSession() => tokenStore.delete();
+
   Future<void> logout(CloudSession session) async {
     try {
       await _request(
