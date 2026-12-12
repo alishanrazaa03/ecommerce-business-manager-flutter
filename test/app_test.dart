@@ -852,6 +852,11 @@ void main() {
         isNull,
       );
       expect(store.isCloudLoggedIn, isTrue);
+      expect(store.cloudOtpRequired, isFalse);
+      expect(
+        prefs.getString('otp_verified_v2_seller@example.com'),
+        dateKey(DateTime.now()),
+      );
       expect(tokenStore.value, contains('refresh-test'));
       final upload = requests.lastWhere(
         (r) =>
@@ -901,6 +906,120 @@ void main() {
         'Username/email or password is incorrect.',
       );
       expect(store.isLoggedIn, isFalse);
+    });
+
+    test('saved session cannot bypass OTP on a new day', () async {
+      // The old key may say today because older builds refreshed it during
+      // session restore. It must not satisfy the fixed daily OTP gate.
+      SharedPreferences.setMockInitialValues({
+        'otp_verified_seller@example.com': dateKey(DateTime.now()),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final tokenStore = MemoryCloudTokenStore()
+        ..value = jsonEncode(
+          CloudSession(
+            userId: 'user-123',
+            email: 'seller@example.com',
+            name: 'Test Seller',
+            accessToken: 'access-test',
+            refreshToken: 'refresh-test',
+            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+          ).toJson(),
+        );
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/auth/v1/token')) {
+          return http.Response(
+            jsonEncode({
+              'access_token': 'access-test',
+              'refresh_token': 'refresh-test',
+              'expires_in': 3600,
+              'user': {
+                'id': 'user-123',
+                'email': 'seller@example.com',
+                'user_metadata': {'name': 'Test Seller'},
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/auth/v1/otp')) {
+          return http.Response('{}', 200);
+        }
+        return http.Response('{}', 404);
+      });
+      final store = AppStore(
+        prefs,
+        cloud: SupabaseCloudService(
+          client: client,
+          url: 'https://example.supabase.co',
+          anonKey: 'anon-test',
+          tokenStore: tokenStore,
+        ),
+      );
+
+      await store.restoreCloudSession();
+      expect(store.isCloudLoggedIn, isFalse);
+      expect(store.cloudOtpRequired, isTrue);
+      expect(tokenStore.value, isNull);
+
+      expect(
+        await store.startCloudLogin(
+          identifier: 'seller@example.com',
+          password: 'secret123',
+        ),
+        isNull,
+      );
+      expect(store.isCloudLoggedIn, isFalse);
+      expect(store.cloudOtpRequired, isTrue);
+      expect(
+        requests.map((request) => request.url.path),
+        contains('/auth/v1/otp'),
+      );
+    });
+
+    test('OTP verified today restores session without asking again', () async {
+      SharedPreferences.setMockInitialValues({
+        'otp_verified_v2_seller@example.com': dateKey(DateTime.now()),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final tokenStore = MemoryCloudTokenStore()
+        ..value = jsonEncode(
+          CloudSession(
+            userId: 'user-123',
+            email: 'seller@example.com',
+            name: 'Test Seller',
+            accessToken: 'access-test',
+            refreshToken: 'refresh-test',
+            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+          ).toJson(),
+        );
+      final client = MockClient((request) async {
+        if (request.method == 'GET' &&
+            request.url.path.endsWith('/rest/v1/app_user_data')) {
+          return http.Response('[]', 200);
+        }
+        if (request.method == 'POST' &&
+            request.url.path.endsWith('/rest/v1/app_user_data')) {
+          return http.Response('', 201);
+        }
+        return http.Response('{}', 404);
+      });
+      final store = AppStore(
+        prefs,
+        cloud: SupabaseCloudService(
+          client: client,
+          url: 'https://example.supabase.co',
+          anonKey: 'anon-test',
+          tokenStore: tokenStore,
+        ),
+      );
+
+      await store.restoreCloudSession();
+      expect(store.isCloudLoggedIn, isTrue);
+      expect(store.cloudOtpRequired, isFalse);
+      expect(tokenStore.value, isNotNull);
     });
   });
 
