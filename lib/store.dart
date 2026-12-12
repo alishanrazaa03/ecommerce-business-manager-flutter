@@ -348,22 +348,41 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // v2 intentionally ignores the old otp_verified_* value. Older builds
+  // refreshed that value whenever a saved session was restored, which let
+  // users keep logging in on later days without a new OTP.
+  String _otpVerifiedKey(String email) =>
+      'otp_verified_v2_${email.trim().toLowerCase()}';
+
+  bool _otpVerifiedToday(String email) =>
+      prefs.getString(_otpVerifiedKey(email)) == dateKey(DateTime.now());
+
+  Future<void> _markOtpVerifiedToday(String email) =>
+      prefs.setString(_otpVerifiedKey(email), dateKey(DateTime.now()));
+
   Future<void> restoreCloudSession() async {
     if (!cloud.configured) return;
-    cloudSession = await cloud.restoreSession();
-    if (cloudSession != null) {
-      await prefs.setString(
-        'otp_verified_${cloudSession!.email.toLowerCase()}',
-        dateKey(DateTime.now()),
-      );
-      settings.ownerName = cloudSession!.name.isEmpty
-          ? settings.ownerName
-          : cloudSession!.name;
-      settings.email = cloudSession!.email;
-      cloudStatus = 'Cloud account connected';
+    final restored = await cloud.restoreSession();
+    if (restored == null) return;
+    if (!_otpVerifiedToday(restored.email)) {
+      // A saved Supabase session must not bypass the daily OTP check.
+      // Force username/email + password login, followed by today's OTP.
+      cloudSession = null;
+      cloudOtpRequired = true;
+      cloudStatus = 'Please login again. OTP verification is required today.';
+      await cloud.clearSavedSession();
       notifyListeners();
-      unawaited(syncCloudNow(downloadFirst: true, silent: true));
+      return;
     }
+    cloudSession = restored;
+    cloudOtpRequired = false;
+    settings.ownerName = cloudSession!.name.isEmpty
+        ? settings.ownerName
+        : cloudSession!.name;
+    settings.email = cloudSession!.email;
+    cloudStatus = 'Cloud account connected';
+    notifyListeners();
+    unawaited(syncCloudNow(downloadFirst: true, silent: true));
   }
 
   Future<String?> startCloudRegister({
@@ -435,7 +454,7 @@ class AppStore extends ChangeNotifier {
       );
       pendingCloudEmail = email;
       pendingCloudUsername = username;
-      if (prefs.getString('otp_verified_$email') == dateKey(DateTime.now())) {
+      if (_otpVerifiedToday(email)) {
         cloudSession = session;
         await cloud.saveSession(session);
         settings.email = email;
@@ -507,10 +526,8 @@ class AppStore extends ChangeNotifier {
         email: pendingCloudEmail,
         code: code,
       );
-      await prefs.setString(
-        'otp_verified_${cloudSession!.email.toLowerCase()}',
-        dateKey(DateTime.now()),
-      );
+      await _markOtpVerifiedToday(cloudSession!.email);
+      cloudOtpRequired = false;
       await cloud.updatePassword(cloudSession!, newPassword);
       settings.email = cloudSession!.email;
       if (pendingCloudUsername.isNotEmpty) {
@@ -545,6 +562,8 @@ class AppStore extends ChangeNotifier {
         email: email,
         code: code,
       );
+      await _markOtpVerifiedToday(cloudSession!.email);
+      cloudOtpRequired = false;
       settings.ownerName = cloudSession!.name.isEmpty
           ? name.trim()
           : cloudSession!.name;
