@@ -1,0 +1,46 @@
+name: Build Courier Inventory APK
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+  push:
+    branches: [courier-inventory-app]
+    paths:
+      - 'courier-inventory-app/**'
+      - '.github/workflows/build-courier-inventory.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Regenerate Android scaffold (icons + gradle wrapper are binary, not in repo)
+        working-directory: courier-inventory-app/app
+        run: |
+          flutter create --platforms=android --project-name courier_inventory --org com.courierinventory .
+          sed -i 's|android:label="courier_inventory"|android:label="Courier Inventory"|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+          grep -E 'CAMERA|INTERNET|Courier Inventory' android/app/src/main/AndroidManifest.xml
+      - name: Build release APK
+        working-directory: courier-inventory-app/app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: courier-inventory-apk
+          path: courier-inventory-app/app/build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish APK as GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: courier-inventory-v1.0.0
+          name: Courier Inventory v1.0.0 APK
+          files: courier-inventory-app/app/build/app/outputs/flutter-apk/app-release.apk
