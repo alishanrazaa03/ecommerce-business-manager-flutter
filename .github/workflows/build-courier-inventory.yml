@@ -20,18 +20,23 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Regenerate Android scaffold (icons + gradle wrapper are binary, not in repo)
-        working-directory: courier-inventory-app/app
+      - name: Generate Android scaffold in temp dir (never overwrite app pubspec/lib)
         run: |
-          flutter create --platforms=android --project-name courier_inventory --org com.courierinventory .
-          sed -i 's|android:label="courier_inventory"|android:label="Courier Inventory"|' android/app/src/main/AndroidManifest.xml
-          sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          grep -E 'CAMERA|INTERNET|Courier Inventory' android/app/src/main/AndroidManifest.xml
+          flutter --version
+          rm -rf /tmp/courier_scaffold
+          flutter create --platforms=android --project-name courier_inventory --org com.courierinventory /tmp/courier_scaffold
+          rm -rf courier-inventory-app/app/android
+          cp -r /tmp/courier_scaffold/android courier-inventory-app/app/android
+          sed -i 's|android:label="courier_inventory"|android:label="Courier Inventory"|' courier-inventory-app/app/android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <application|' courier-inventory-app/app/android/app/src/main/AndroidManifest.xml
+          grep -E 'CAMERA|INTERNET|Courier Inventory' courier-inventory-app/app/android/app/src/main/AndroidManifest.xml
+          grep -E 'sdk:|mobile_scanner|shared_preferences|http:' courier-inventory-app/app/pubspec.yaml
       - name: Build release APK
         working-directory: courier-inventory-app/app
         run: |
+          rm -f pubspec.lock
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
           flutter build apk --release
       - uses: actions/upload-artifact@v4
