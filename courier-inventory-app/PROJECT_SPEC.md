@@ -68,3 +68,27 @@ courier response says so. Manual marking always remains as fallback.
 - Status parsing is keyword-based (delivered / returned / RTS) over the response;
   must be verified against real responses and tuned. Errors are counted and reported
   in-app, parcels stay Pending, nothing is guessed into Delivered on failure.
+
+## v2 (1 Jan 2027) — reference-style UI + customer detail
+- Own branding only: "Courier Inventory", navy (#0A1628) + orange, simple cube
+  logo mark. Ali's reference image was a sample; no PostEx name/logo/text as
+  branding (PostEx appears only as a courier option, like TCS/Leopards).
+- Bottom nav Home / Inventory / Shipments / More. Home: Total Parcels hero,
+  Delivered/Returns/In Transit/Pending stat cards, Shipment Trend chart
+  (last 7 days, real local given counts), quick scan actions, Recent Shipments.
+- Parcel Details screen: status banner, tracking ID, customer naam/phone/city
+  (editable), address/raw courier status if fetched, status timeline
+  (Diya -> In Transit -> Delivered/Returned + courier history), status chips,
+  delete, "API Se Fetch" button.
+- Scan flow: tracking barcode scan -> courier guess -> if API key saved for
+  that courier, fetch customer name/phone/city/status (TCS same endpoint/header
+  as Ecom Audit _fetchTcs; field-name parsing reused from Ecom Audit
+  _updateFromMap, amount fields deliberately excluded) -> confirm dialog
+  prefilled, Ali can edit; fetch fail/no key -> manual name/phone/city fields.
+  Same for Leopards/PostEx. Loadsheet lines include name/city/phone if present.
+- Counts only, NO amounts/COD anywhere (unchanged). Local storage, starts
+  empty (v1 parcels migrate: new fields default empty), no login, no personal
+  data hardcoded. Version 2.0.0+2.
+- Honest limit: TCS customer-detail fetch is UNPROVEN until Ali tests with his
+  own approved TCS Client ID (subscription approval unconfirmed Dec 2026);
+  same for Leopards/PostEx merchant keys. Manual entry always works.

@@ -41,4 +41,39 @@ void main() {
     expect(mapStatusText('Returned to shipper'), 'Returned');
     expect(mapStatusText('In transit'), null);
   });
+
+  test('parseParcelDetails extracts customer, no amounts', () {
+    final d = parseParcelDetails({
+      'data': {
+        'consigneeName': 'Test Customer',
+        'consigneePhone': '03001234567',
+        'destinationCity': 'Lahore',
+        'currentStatus': 'In Transit',
+        'codAmount': 9999,
+      }
+    });
+    expect(d.customerName, 'Test Customer');
+    expect(d.phone, '03001234567');
+    expect(d.city, 'Lahore');
+    expect(d.status, null);
+    final delivered = parseParcelDetails([
+      {'consignment_name_eng': 'A', 'consignment_phone': '1',
+       'destination_city_name': 'Karachi', 'status': 'Delivered'}
+    ]);
+    expect(delivered.status, 'Delivered');
+    expect(delivered.city, 'Karachi');
+  });
+
+  test('last7DaysGiven from real data', () {
+    final now = DateTime.now();
+    final parcels = [
+      Parcel(id: '1', courier: 'TCS', status: 'Pending', givenAt: now, statusAt: now),
+      Parcel(id: '2', courier: 'TCS', status: 'Pending',
+          givenAt: now.subtract(const Duration(days: 1)), statusAt: now),
+    ];
+    final v = last7DaysGiven(parcels);
+    expect(v.length, 7);
+    expect(v.last, 1);
+    expect(v[5], 1);
+  });
 }
